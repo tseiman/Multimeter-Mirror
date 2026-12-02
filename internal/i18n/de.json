@@ -68,5 +68,12 @@
   "Live · %.0f queries/s": "Live · %.0f Abfragen/s",
   " · tap ?": " · ? antippen",
   "%d instrument(s) found": "%d Gerät(e) gefunden",
-  "Saved in Files → On My iPhone/iPad → Multimeter Mirror → HMC8012 Screenshots.": "Gespeichert unter Dateien → Auf meinem iPhone/iPad → Multimeter Mirror → HMC8012 Screenshots."
+  "Saved in Files → On My iPhone/iPad → Multimeter Mirror → HMC8012 Screenshots.": "Gespeichert unter Dateien → Auf meinem iPhone/iPad → Multimeter Mirror → HMC8012 Screenshots.",
+  "Mean": "Mittelwert",
+  "Minimum": "Minimum",
+  "Maximum": "Maximum",
+  "Sample count": "Anzahl",
+  "Readout layout": "Anzeigezeilen",
+  "MEAS source": "MEAS-Quelle",
+  "Manual modes select app rows only. Missing readings show a dash. MEAS requires the matching calculation to be active on the instrument.": "Manuelle Modi wählen nur die App-Zeilen. Fehlende Messwerte erscheinen als Strich. Für MEAS muss die passende Berechnung am Gerät aktiv sein."
 }

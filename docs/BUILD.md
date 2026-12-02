@@ -141,6 +141,12 @@ details are not translated. English source strings and German translations live 
 Apple permission descriptions are provided in `resources/localizations/{en,de}.lproj/InfoPlist.strings`.
 App property lists declare both supported languages and English as the development language.
 
+## Readout preferences
+
+Settings stores the Auto/Man 1/Man 2/Man 3 layout and the selected third-row MEAS source locally.
+These preferences do not change the instrument configuration. See [SCPI.md](SCPI.md) for query
+mappings, active-function requirements, and timeout behavior.
+
 ## GitHub Actions
 
 `check.yml` runs on a macOS runner for pushes, pull requests, and manual dispatch. It checks version

@@ -24,7 +24,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.8"
+const appVersion = "0.3.9"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -102,6 +102,7 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 	rows := container.New(rowsLayout{}, d.rows[0], d.rangeBar, d.rows[1], d.rows[2])
 	d.footer.TextStyle = fyne.TextStyle{Italic: true}
 	d.root = container.NewPadded(container.NewBorder(header, d.footer, nil, nil, rows))
+	d.engine.SetDisplayConfig(display.DisplayConfig{Mode: display.LayoutMode(application.Preferences().Int("layoutMode")), Meas: display.MeasSource(application.Preferences().StringWithFallback("measSource", string(display.MeasPower)))})
 	d.setRangeVisible(application.Preferences().Bool("showRange"))
 	d.apply(display.Snapshot{Status: i18n.T("Disconnected")})
 	return d
@@ -118,6 +119,14 @@ func (d *dashboard) setRangeVisible(show bool) {
 		d.root.Refresh()
 	}
 }
+func (d *dashboard) setDisplayConfig(config display.DisplayConfig) {
+	config = config.Normalized()
+	d.engine.SetDisplayConfig(config)
+	d.app.Preferences().SetInt("layoutMode", int(config.Mode))
+	d.app.Preferences().SetString("measSource", string(config.Meas))
+	d.apply(d.latest)
+}
+
 func (d *dashboard) startSavedConnection() {
 	host := d.app.Preferences().StringWithFallback("host", "R-HMC8012-00082.local")
 	port := d.app.Preferences().StringWithFallback("port", "5025")
@@ -136,21 +145,32 @@ func (d *dashboard) apply(s display.Snapshot) {
 	for _, row := range d.rows {
 		row.Hide()
 	}
-	for _, field := range s.Fields {
+	config := d.engine.DisplayConfig()
+	rawFields := s.Fields
+	if config.Mode == display.LayoutThree && s.MeasSource != config.Meas {
+		rawFields = nil
+		for _, field := range s.Fields {
+			if field.Role != display.Power {
+				rawFields = append(rawFields, field)
+			}
+		}
+	}
+	fields := display.LayoutFields(rawFields, config, s.Meaning)
+	for _, field := range fields {
 		if int(field.Role) < len(d.rows) {
 			d.rows[field.Role].Set(field)
 			d.rows[field.Role].Show()
 		}
 	}
-	if len(s.Fields) == 0 {
+	if len(fields) == 0 {
 		d.rows[0].Set(display.Field{Role: display.Main, Label: i18n.T("Reading"), Number: "-", Unit: ""})
 		d.rows[0].Show()
 	}
-	d.status.SetText(s.Status)
-	if s.Demo {
-		d.status.SetText("DEMO")
-	}
+	d.status.SetText(config.Mode.Badge())
 	footer := i18n.T("Read-only display · no instrument settings")
+	if !s.Connected && s.Status != "" {
+		footer = s.Status
+	}
 	if s.Connected {
 		footer = fmt.Sprintf(i18n.T("Live · %.0f queries/s"), s.Rate)
 
@@ -208,7 +228,7 @@ func (d *dashboard) captureScreenshot() {
 }
 
 func (d *dashboard) unitMenu() {
-	if !d.latest.SecondaryAvailable {
+	if !d.latest.SecondaryAvailable && d.engine.DisplayConfig().Mode < display.LayoutTwo {
 		return
 	}
 	selected := d.engine.Meaning()
@@ -363,8 +383,49 @@ func (d *dashboard) deviceMenu() {
 	form := widget.NewForm(widget.NewFormItem(i18n.T("Instrument"), host), widget.NewFormItem("Port", port))
 	rangeCheck := widget.NewCheck(i18n.T("Show range bar below the primary reading"), d.setRangeVisible)
 	rangeCheck.SetChecked(d.rangeBar.Visible())
+	config := d.engine.DisplayConfig()
+	measLabels := make([]string, 0, len(display.MeasSources))
+	for _, source := range display.MeasSources {
+		measLabels = append(measLabels, source.Label())
+	}
+	measSelect := widget.NewSelect(measLabels, nil)
+	measSelect.SetSelected(config.Meas.Label())
+	measSelect.OnChanged = func(label string) {
+		current := d.engine.DisplayConfig()
+		for _, source := range display.MeasSources {
+			if source.Label() == label {
+				current.Meas = source
+				break
+			}
+		}
+		d.setDisplayConfig(current)
+	}
+	layoutSelect := widget.NewSelect([]string{"Auto", "Man 1", "Man 2", "Man 3"}, nil)
+	layoutSelect.SetSelected(config.Mode.Badge())
+	updateMeasEnabled := func(mode display.LayoutMode) {
+		if mode == display.LayoutThree {
+			measSelect.Enable()
+		} else {
+			measSelect.Disable()
+		}
+	}
+	updateMeasEnabled(config.Mode)
+	layoutSelect.OnChanged = func(label string) {
+		current := d.engine.DisplayConfig()
+		for mode := display.LayoutAuto; mode <= display.LayoutThree; mode++ {
+			if mode.Badge() == label {
+				current.Mode = mode
+				break
+			}
+		}
+		d.setDisplayConfig(current)
+		updateMeasEnabled(current.Mode)
+	}
+	readoutForm := widget.NewForm(widget.NewFormItem(i18n.T("Readout layout"), layoutSelect), widget.NewFormItem(i18n.T("MEAS source"), measSelect))
+	layoutHint := widget.NewLabel(i18n.T("Manual modes select app rows only. Missing readings show a dash. MEAS requires the matching calculation to be active on the instrument."))
+	layoutHint.Wrapping = fyne.TextWrapWord
 	demoButton := widget.NewButton("Demo", func() { popup.Hide(); d.demoMenu() })
-	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(container.NewVBox(rangeCheck, form, search, choices, info, demoButton)), d.window)
+	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(container.NewVBox(readoutForm, layoutHint, rangeCheck, form, search, choices, info, demoButton)), d.window)
 	disconnect := widget.NewButton(i18n.T("Disconnect"), func() { d.stop(); popup.Hide() })
 	closeButton := widget.NewButton(i18n.T("Close"), func() { popup.Hide() })
 	popup.SetButtons([]fyne.CanvasObject{disconnect, closeButton, connect})
@@ -402,7 +463,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 11})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 12})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

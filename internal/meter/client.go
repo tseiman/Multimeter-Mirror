@@ -22,7 +22,7 @@ const MaxImage = 4_000_000
 // are excluded because they trigger measurements, configure, or consume state.
 func Permit(command string) bool {
 	switch command {
-	case "*IDN?", "CONF?", "SENS:FUNC?", "FETC?", "FETC2?", "CALC:FUNC?", "CALC:STAT?", "CALC:POW?", "CALC:LIM:LOW?", "CALC:LIM:UPP?", "SENS:ADCR?", "HCOP:DATA?", "UNIT:TEMP?":
+	case "*IDN?", "CONF?", "SENS:FUNC?", "FETC?", "FETC2?", "CALC:FUNC?", "CALC:STAT?", "CALC:POW?", "CALC:AVER:AVER?", "CALC:AVER:MIN?", "CALC:AVER:MAX?", "CALC:AVER:COUN?", "CALC:LIM:LOW?", "CALC:LIM:UPP?", "SENS:ADCR?", "HCOP:DATA?", "UNIT:TEMP?":
 		return true
 	}
 	for _, function := range []string{"VOLT", "VOLT:AC", "CURR", "CURR:AC", "RES", "FRES", "CAP"} {

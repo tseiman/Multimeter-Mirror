@@ -24,6 +24,11 @@ const (
 	DemoContinuity = "continuity"
 )
 
+type measurementSignature struct {
+	function, calculation             string
+	calculationOn, frequencySecondary bool
+}
+
 type Snapshot struct {
 	Epoch                               uint64
 	Fields                              []Field
@@ -33,26 +38,31 @@ type Snapshot struct {
 	Updated                             time.Time
 	Rate                                float64
 	Range                               RangeReading
+	MeasSource                          MeasSource
+	measurement                         measurementSignature
 }
 type Engine struct {
-	epoch         atomic.Uint64
-	mu            sync.Mutex
-	cancel        context.CancelFunc
-	connection    *meter.Client
-	meaning       SecondaryMeaning
-	demoMode      string
-	update        func(Snapshot)
-	primaryDial   func(context.Context, string) (*meter.Client, error)
-	retryDelay    time.Duration
-	secondaryDial func(context.Context, string) (*meter.Client, error)
-	address       string
-	isDemo        bool
-	showRange     bool
-	capturing     atomic.Bool
+	epoch                            atomic.Uint64
+	mu                               sync.Mutex
+	cancel                           context.CancelFunc
+	connection                       *meter.Client
+	meaning                          SecondaryMeaning
+	demoMode                         string
+	update                           func(Snapshot)
+	primaryDial                      func(context.Context, string) (*meter.Client, error)
+	retryDelay                       time.Duration
+	secondaryDial                    func(context.Context, string) (*meter.Client, error)
+	address                          string
+	isDemo                           bool
+	showRange                        bool
+	capturing                        atomic.Bool
+	displayConfig                    DisplayConfig
+	optionalUntil                    map[string]time.Time
+	optionalTimeout, optionalBackoff time.Duration
 }
 
 func NewEngine(update func(Snapshot)) *Engine {
-	return &Engine{demoMode: DemoPower, update: update, secondaryDial: meter.Dial, primaryDial: meter.Dial, retryDelay: 3 * time.Second}
+	return &Engine{demoMode: DemoPower, update: update, secondaryDial: meter.Dial, primaryDial: meter.Dial, retryDelay: 3 * time.Second, displayConfig: DisplayConfig{Meas: MeasPower}, optionalUntil: make(map[string]time.Time), optionalTimeout: 700 * time.Millisecond, optionalBackoff: 10 * time.Second}
 }
 func (e *Engine) Stop() {
 	e.epoch.Add(1)
@@ -69,6 +79,7 @@ func (e *Engine) Stop() {
 	e.meaning = SecondaryMeaning{}
 	e.address = ""
 	e.isDemo = false
+	e.optionalUntil = make(map[string]time.Time)
 }
 func (e *Engine) SetRangeVisible(value bool) { e.mu.Lock(); e.showRange = value; e.mu.Unlock() }
 func (e *Engine) rangeVisible() bool         { e.mu.Lock(); defer e.mu.Unlock(); return e.showRange }
@@ -143,7 +154,11 @@ func (s *secondCache) put(value float64, version uint64) {
 }
 func (s *secondCache) probe(ctx context.Context, address string, dial func(context.Context, string) (*meter.Client, error)) {
 	var client *meter.Client
+	var stopClose func() bool
 	defer func() {
+		if stopClose != nil {
+			stopClose()
+		}
 		if client != nil {
 			_ = client.Close()
 		}
@@ -155,6 +170,10 @@ func (s *secondCache) probe(ctx context.Context, address string, dial func(conte
 			dialCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 			client, err = dial(dialCtx, address)
 			cancel()
+			if err == nil {
+				active := client
+				stopClose = context.AfterFunc(ctx, func() { _ = active.Close() })
+			}
 		}
 		if err == nil {
 			var text string
@@ -171,6 +190,10 @@ func (s *secondCache) probe(ctx context.Context, address string, dial func(conte
 			// Discard the whole optional stream on timeout. A late FETC2 reply
 			// can never be mistaken for a primary response on the other socket.
 			if client != nil {
+				if stopClose != nil {
+					stopClose()
+					stopClose = nil
+				}
 				_ = client.Close()
 				client = nil
 			}
@@ -194,12 +217,15 @@ func (e *Engine) Start(host, port string) {
 func (e *Engine) run(ctx context.Context, address string) {
 	snap := Snapshot{Status: i18n.T("Connecting …")}
 	failures := 0
+	preserveMeaning := false
 	for ctx.Err() == nil {
-		snap.Connected = false
-		snap.Fields = nil
-		snap.SecondaryAvailable = false
-		snap.Status = i18n.T("Connecting …")
-		e.publish(ctx, snap)
+		if !preserveMeaning {
+			snap.Connected = false
+			snap.Fields = nil
+			snap.SecondaryAvailable = false
+			snap.Status = i18n.T("Connecting …")
+			e.publish(ctx, snap)
+		}
 		client, err := e.primaryDial(ctx, address)
 		if err == nil {
 			e.mu.Lock()
@@ -210,7 +236,9 @@ func (e *Engine) run(ctx context.Context, address string) {
 			}
 			e.connection = client
 			e.mu.Unlock()
-			err = e.session(ctx, address, client, &snap)
+			keep := preserveMeaning
+			preserveMeaning = false
+			err = e.sessionWithMeaning(ctx, address, client, &snap, keep)
 			_ = client.Close()
 			e.mu.Lock()
 			if e.connection == client {
@@ -220,6 +248,11 @@ func (e *Engine) run(ctx context.Context, address string) {
 		}
 		if ctx.Err() != nil {
 			return
+		}
+		var optional *optionalReadError
+		if errors.As(err, &optional) {
+			preserveMeaning = true
+			continue
 		}
 		snap.Connected = false
 		snap.Fields = nil
@@ -253,6 +286,9 @@ func read(c *meter.Client, q string) (float64, error) {
 	return meter.Number(text)
 }
 func (e *Engine) session(parent context.Context, address string, c *meter.Client, snap *Snapshot) error {
+	return e.sessionWithMeaning(parent, address, c, snap, false)
+}
+func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *meter.Client, snap *Snapshot, preserveMeaning bool) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	identity, err := c.TextTimeout("*IDN?", 2*time.Second)
@@ -266,7 +302,9 @@ func (e *Engine) session(parent context.Context, address string, c *meter.Client
 	snap.Connected = true
 	snap.Error = ""
 	snap.Status = "Live"
-	e.resetMeaning(ctx)
+	if !preserveMeaning {
+		e.resetMeaning(ctx)
+	}
 	var secondary secondCache
 	var stopSecondary context.CancelFunc
 	defer func() {
@@ -286,28 +324,30 @@ func (e *Engine) session(parent context.Context, address string, c *meter.Client
 			if err != nil {
 				return err
 			}
-			if state.Function != "" && (fresh.Function != state.Function || fresh.Calculation != state.Calculation || fresh.CalculationOn != state.CalculationOn) {
+			signature := measurementSignature{fresh.Function, fresh.Calculation, fresh.CalculationOn, fresh.FrequencySecondary}
+			if snap.measurement != (measurementSignature{}) && snap.measurement != signature {
 				e.resetMeaning(ctx)
 				secondary.invalidate()
 			}
+			snap.measurement = signature
 			if fresh.Function == state.Function {
 				fresh.Range = state.Range
 			} else {
 				nextRange = time.Time{}
 			}
-			if fresh.FrequencySecondary {
-				if stopSecondary != nil {
-					stopSecondary()
-					stopSecondary = nil
-					secondary.invalidate()
-				}
-			} else if stopSecondary == nil {
-				var secondaryCtx context.Context
-				secondaryCtx, stopSecondary = context.WithCancel(ctx)
-				go secondary.probe(secondaryCtx, address, e.secondaryDial)
-			}
 			state = fresh
 			nextMetadata = time.Now().Add(2 * time.Second)
+		}
+		config := e.DisplayConfig()
+		wantProbe := config.Mode == LayoutAuto && !state.FrequencySecondary
+		if wantProbe && stopSecondary == nil {
+			var secondaryCtx context.Context
+			secondaryCtx, stopSecondary = context.WithCancel(ctx)
+			go secondary.probe(secondaryCtx, address, e.secondaryDial)
+		} else if !wantProbe && stopSecondary != nil {
+			stopSecondary()
+			stopSecondary = nil
+			secondary.invalidate()
 		}
 		if e.rangeVisible() && time.Now().After(nextRange) {
 			switch state.Function {
@@ -325,27 +365,52 @@ func (e *Engine) session(parent context.Context, address string, c *meter.Client
 			return err
 		}
 		fields := []Field{MainField(value, state)}
-		second, available := secondary.get()
-		if state.FrequencySecondary {
-			second, err = read(c, "FETC2?")
-			if err != nil {
-				return err
-			}
-			available = true
-		}
 		meaning := e.Meaning()
+		source := config.Meas
+		if config.Mode == LayoutAuto {
+			source = MeasPower
+		}
+		snap.MeasSource = source
+		// Publish the primary sample even if an optional request times out.
+		optionalFailure := func(err error) error {
+			snap.Fields = fields
+			snap.Meaning = meaning
+			snap.SecondaryAvailable = false
+			for _, field := range fields {
+				if field.Role == Secondary {
+					snap.SecondaryAvailable = true
+				}
+			}
+			snap.Updated = time.Now()
+			snap.Range = RangeReading{}
+			if e.rangeVisible() {
+				snap.Range = MakeRange(value, state)
+			}
+			e.publish(ctx, *snap)
+			return err
+		}
+		second, available := secondary.get()
+		if config.Mode == LayoutOne {
+			available = false
+		}
+		if config.Mode >= LayoutTwo || (config.Mode == LayoutAuto && state.FrequencySecondary) {
+			second, available, err = e.readOptional(ctx, c, "FETC2?")
+			if err != nil {
+				return optionalFailure(err)
+			}
+		}
 		if available {
 			fields = append(fields, SecondField(second, meaning))
 		}
-		if state.Power() {
-			power, err := read(c, "CALC:POW?")
-			if err != nil {
-				return err
-			}
-			if power != -1 {
-				fields = append(fields, PowerField(power))
-			} else {
-				nextMetadata = time.Time{}
+		if config.Mode == LayoutAuto || config.Mode == LayoutThree {
+			if query := source.Query(state); query != "" {
+				mathValue, ok, err := e.readOptional(ctx, c, query)
+				if err != nil {
+					return optionalFailure(err)
+				}
+				if ok && !(source == MeasPower && mathValue == -1) {
+					fields = append(fields, source.Field(mathValue, state))
+				}
 			}
 		}
 		samples++
@@ -404,14 +469,14 @@ func (e *Engine) Demo() {
 			if available {
 				fields = append(fields, SecondField(current, meaning))
 			}
-			if mode == DemoPower {
+			if mode == DemoPower && (e.DisplayConfig().Mode != LayoutThree || e.DisplayConfig().Meas == MeasPower) {
 				fields = append(fields, PowerField(voltage*current))
 			}
 			rangeReading := RangeReading{}
 			if e.rangeVisible() {
 				rangeReading = MakeRange(value, state)
 			}
-			e.publish(ctx, Snapshot{Fields: fields, Connected: true, Demo: true, SecondaryAvailable: available, Meaning: meaning, Identity: i18n.T("Local demo · no instrument connection"), Status: "DEMO", Updated: time.Now(), Rate: 20, Range: rangeReading})
+			e.publish(ctx, Snapshot{Fields: fields, MeasSource: MeasPower, Connected: true, Demo: true, SecondaryAvailable: available, Meaning: meaning, Identity: i18n.T("Local demo · no instrument connection"), Status: "DEMO", Updated: time.Now(), Rate: 20, Range: rangeReading})
 			if !pause(ctx, 50*time.Millisecond) {
 				return
 			}
