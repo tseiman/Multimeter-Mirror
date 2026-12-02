@@ -1,11 +1,10 @@
-# Build-Anleitung
+# Building Multimeter Mirror
 
-Alle Befehle werden aus dem Repository-Hauptverzeichnis ausgeführt. Go-Version und
-Modulabhängigkeiten sind in `go.mod` und `go.sum` festgehalten. Momentan wird Go 1.25 verwendet.
-Fyne benutzt CGO: Für native Builds wird zusätzlich ein passender C-Compiler benötigt.
-Eine reine Änderung von `GOOS` reicht für plattformübergreifende Builds nicht aus.
+Run all commands from the repository root. Go and dependency versions are recorded in `go.mod`
+and `go.sum`; the project currently uses Go 1.25. Fyne uses CGO, so native builds also require a
+matching C compiler. Changing `GOOS` alone is not enough to cross-compile this application.
 
-## Gemeinsame Prüfung
+## Shared checks
 
 ```bash
 go version
@@ -15,13 +14,13 @@ go test ./...
 go test -race ./internal/...
 ```
 
-Unter Windows heißt Python gegebenenfalls `python` statt `python3`.
-Die Tests benötigen kein Messgerät und ändern keine Gerätekonfiguration.
+On Windows, the Python command may be `python` rather than `python3`.
+Tests do not require a physical instrument and do not change instrument configuration.
 
 ## macOS
 
-Voraussetzungen: Go, Python 3 für Versionswerkzeuge und Xcode Command Line Tools.
-Für iOS zusätzlich die vollständige Xcode-Installation.
+Requirements: Go, Python 3 for version tooling, and Xcode Command Line Tools.
+Building for iOS additionally requires the full Xcode installation.
 
 ```bash
 xcode-select --install
@@ -29,96 +28,96 @@ bash build-mac.sh
 open "dist/Multimeter Mirror.app"
 ```
 
-Ergebnis: `dist/Multimeter Mirror.app`, nativ für die Architektur des verwendeten Macs.
-Das Skript bündelt Icon und Lizenztexte und erzeugt eine lokale Ad-hoc-Signatur.
-Es erzeugt noch keine universelle Intel/Apple-Silicon-App und keine Developer-ID-Signatur.
-Für eine reguläre Download-Veröffentlichung sind Developer-ID-Signierung und Apple-Notarisierung
-als eigener Release-Schritt vorgesehen. Zertifikate und Zugangsdaten gehören nicht ins Git.
+The result is `dist/Multimeter Mirror.app`, native to the build Mac's architecture. The script
+bundles the icon, license texts, and localized Apple permission descriptions, then applies a local
+ad-hoc signature. It does not produce a universal Intel/Apple Silicon app or a Developer ID signature.
+Public download distribution needs a separate Developer ID signing and Apple notarization step.
+Certificates and credentials must not be committed.
 
-## iOS / iPadOS mit Xcode
+## iOS / iPadOS with Xcode
 
-Voraussetzungen: macOS, vollständiges Xcode mit zum Gerät passendem iOS-SDK, Go und Python 3.
-Das Xcode-Buildskript sucht Go im PATH und ersatzweise unter `/usr/local/go/bin/go`.
-Bei Homebrew-Go muss dessen Verzeichnis für Xcode erreichbar sein.
-Deployment-Ziel ist momentan iOS 15 oder neuer. Die App startet ausschließlich im Querformat.
+Requirements: macOS, full Xcode with an iOS SDK compatible with the device, Go, and Python 3.
+The Xcode build script searches for Go in PATH, falling back to `/usr/local/go/bin/go`.
+When using Homebrew Go, make its installation directory available to Xcode.
+The current deployment target is iOS 15 or newer. The app runs in landscape orientation only.
 
-Seit 0.3.6 heißt das Projekt `MultimeterMirror.xcodeproj`, das Scheme und Target
-`MultimeterMirror`, die sichtbare App „Multimeter Mirror“.
+Since 0.3.6, the project is `MultimeterMirror.xcodeproj`, its scheme and target are
+`MultimeterMirror`, and its display name is “Multimeter Mirror”.
 
-### App-Identität ab 0.3.7
+### App identity since 0.3.7
 
-Bundle-ID und Fyne-App-ID lauten **`de.mdnetwork.ts.multimetermirror`**:
-`de.mdnetwork` ist die umgekehrte, ohne Bindestrich geschriebene Domain,
-`ts` der persönliche Namensraum und `multimetermirror` die Anwendung.
-Apple erlaubt auch Bindestriche; die gewählte Variante passt zusätzlich zur vertrauten
-Java-Paketschreibweise. Es ist eine Kennung, keine URL und keine benötigte DNS-Verbindung.
+The bundle ID and Fyne app ID are **`de.mdnetwork.ts.multimetermirror`**:
+`de.mdnetwork` is the reversed domain with its hyphen removed, `ts` is the personal namespace,
+and `multimetermirror` identifies the application. Apple also permits hyphens; the selected form
+matches familiar Java package notation. This is an identifier, not a URL or a required DNS lookup.
 
-Die vorherige Kennung `local.hmc8012.live` wird nicht mehr zum Starten oder Signieren verwendet.
-Die neue Kennung bedeutet:
+The previous ID, `local.hmc8012.live`, is no longer used for startup or signing. This change means:
 
-- iOS betrachtet die App als separate Installation und legt einen neuen Datenbereich an.
-  Beide Varianten können mit gleichem sichtbaren Namen nebeneinander liegen.
-- Host/Port, Bereichsanzeige und andere lokale Einstellungen starten unter der neuen
-  Fyne-ID neu; es gibt keine automatische Datenmigration.
-- Die alte App und ihre gespeicherten Dateien bleiben bestehen. Benötigte Gerätebilder
-  aus deren Dokumentordner vor einem späteren Löschen separat sichern.
-- Xcode muss die neue App-ID und das zugehörige Provisionierungsprofil registrieren bzw.
-  erstellen. Unter Signing & Capabilities bleibt das eigene Team und automatisches Signieren
-  ausgewählt. Die lokale Team-ID ist unverändert.
-- Ein neues Entwicklungszertifikat oder eine neue Schlüsselbund-Freigabe ist allein wegen
-  der App-ID-Änderung nicht erforderlich; Xcode kann das vorhandene Zertifikat nutzen.
+- iOS treats it as a separate installation with a separate data container. Both versions may appear
+  on the device with the same display name.
+- Host/port, range visibility, and other local preferences start fresh under the new Fyne ID.
+  There is no automatic data migration.
+- The old application and its saved files remain available. Export any needed display captures
+  from its Documents folder before deleting it later.
+- Xcode must register the new app ID and create its provisioning profile. Keep the existing team
+  and automatic signing selected under Signing & Capabilities; the local team ID is unchanged.
+- The app-ID change alone does not require a new development certificate or keychain authorization.
+  Xcode can reuse the existing development certificate.
 
-Der Screenshot-Unterordner bleibt `HMC8012 Screenshots`, ebenso die bisherigen Dateinamen,
-weil sie das unterstützte Messgerät bezeichnen.
+The capture subfolder remains `HMC8012 Screenshots`, as do the existing filename patterns, because
+they identify the currently supported instrument.
 
-1. `MultimeterMirror.xcodeproj` aus **diesem Checkout** öffnen.
-2. Falls noch nicht vorhanden, die lokale Signierkonfiguration anlegen:
+### Device setup
+
+1. Open `MultimeterMirror.xcodeproj` from **this checkout**.
+2. If necessary, create the local signing configuration:
 
 ```bash
 cp iOS/Signing.local.xcconfig.example iOS/Signing.local.xcconfig
 mcedit iOS/Signing.local.xcconfig
 ```
 
-Die Team-ID aus dem eigenen Xcode-Account als `HMC_DEVELOPMENT_TEAM` eintragen.
-Im migrierten lokalen Checkout ist die bereits funktionierende Team-ID übernommen.
-Die Datei bleibt durch `.gitignore` lokal. Das gemeinsame Projekt liest sie über
-`iOS/Signing.xcconfig`; persönliche Team-Daten müssen nicht in `project.pbxproj` geändert werden.
+Set `HMC_DEVELOPMENT_TEAM` to the team ID from your Xcode account. The migrated local checkout
+already contains the previously working team ID. `.gitignore` keeps this file local. The shared
+project reads it through `iOS/Signing.xcconfig`; personal team settings do not need to be written
+into `project.pbxproj`.
 
-3. In Xcode unter Target → Signing & Capabilities automatisches Signieren verwenden.
-4. iPhone verbinden und entsperren; dem Mac vertrauen, Entwicklermodus auf dem Gerät einschalten.
-5. Das iPhone als Ziel auswählen und Run drücken. Beim ersten LAN-Zugriff lokalen Netzwerkzugriff erlauben.
+3. Enable automatic signing under the target's Signing & Capabilities settings.
+4. Connect and unlock the iPhone, trust the Mac, and enable Developer Mode on the device.
+5. Select the iPhone as the run destination and press Run. Allow local network access when prompted.
 
-Ein kostenloses Personal Team genügt für eigene Gerätetests, mit Apples zeitlich begrenzten
-Entwicklungsprofilen. Der private Signierschlüssel bleibt im Schlüsselbund. TestFlight und
-App-Store-Verteilung benötigen einen eigenen Release-Prozess und passende Apple-Mitgliedschaft.
-Nach dem Deaktivieren des Entwicklermodus kann die über Xcode installierte App nicht mehr starten.
+A free Personal Team is sufficient for personal device tests, subject to Apple's expiring development
+profiles. The private signing key stays in the keychain. TestFlight and App Store distribution require
+an appropriate Apple membership and a separate release process. Disabling Developer Mode prevents
+the development-signed app installed through Xcode from running.
 
-Die Python-Buildphase erzeugt den Go/Fyne-Prozess, Xcode bündelt und signiert anschließend.
-Die Scene-Konfiguration in `iOS/Info.plist` ist für den funktionierenden Fensterstart vorgesehen.
+The Python build phase compiles the Go/Fyne executable; Xcode then bundles and signs the app.
+The scene configuration in `iOS/Info.plist` is needed for the working window startup path.
+During an Xcode build, `build_ios.py` also copies the localized Apple permission descriptions into
+the app bundle. Keep `resources/localizations/` in the checkout.
 
-### iOS-Binary ohne Signierung prüfen
+### Compile an unsigned iOS binary
 
 ```bash
 python3 build_ios.py --output dist/MultimeterMirror-ios
 python3 build_ios.py --simulator --output dist/MultimeterMirror-simulator
 ```
 
-Der erste Befehl erzeugt ein arm64-Geräte-Binary, der zweite ein Binary für den Simulator
-in der Architektur des Build-Macs. Das sind einzelne ausführbare Dateien, keine installierbaren
-IPA-Dateien und keine vollständigen Simulator-App-Pakete. Für Installation und Start Xcode nutzen.
+The first command produces an arm64 device binary; the second produces a simulator binary for the
+build Mac's architecture. These are individual executables, not installable IPA files or complete
+simulator app bundles. Use Xcode for installation and launch.
 
-## Windows (native Entwicklung; noch nicht auf Windows getestet)
+## Windows (native development; not yet tested on Windows)
 
-Voraussetzungen: Go für Windows, Git sowie eine kompatible 64-Bit-GCC/MinGW-Toolchain im PATH.
-Fyne empfiehlt dafür unter anderem MSYS2; Compiler und Go müssen zur gleichen Zielarchitektur passen.
-Im Terminal zunächst prüfen:
+Requirements: Go for Windows, Git, and a compatible 64-bit GCC/MinGW toolchain in PATH. Fyne suggests
+MSYS2 as one option. Go and the compiler must target the same architecture. Check the tools first:
 
 ```powershell
 go version
 gcc --version
 ```
 
-Dann in PowerShell im Repository:
+Then use PowerShell in the repository:
 
 ```powershell
 go test ./...
@@ -126,8 +125,8 @@ go test ./...
 ./dist/Multimeter-Mirror.exe
 ```
 
-Falls die lokale PowerShell-Ausführungsrichtlinie das Skript blockiert, lässt sich derselbe
-Build direkt ausführen, ohne eine systemweite Richtlinie zu ändern:
+If the local PowerShell execution policy blocks the script, perform the same build directly without
+changing the system-wide execution policy:
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist
@@ -135,15 +134,15 @@ go build -trimpath -ldflags='-s -w -H=windowsgui' -o dist/Multimeter-Mirror.exe 
 Copy-Item LICENSE, GO-FONT-LICENSE.txt -Destination dist
 ```
 
-Ergebnis: native `dist/Multimeter-Mirror.exe` mit Lizenztexten. Das Skript erzeugt noch keinen
-Installer, keine Windows-Codesignatur und keine eingebetteten Windows-Iconressourcen.
-Zum Debuggen mit Konsole stattdessen `go run ./cmd/multimetermirror --demo` verwenden.
-Bonjour-Suche verwendet Multicast im lokalen Netz; die Windows-Firewall kann eine Freigabe erfordern.
+The result is a native `dist/Multimeter-Mirror.exe` with license texts. The script does not yet create
+an installer, a Windows code signature, or embedded Windows icon resources. For console diagnostics,
+use `go run ./cmd/multimetermirror --demo` instead. Bonjour discovery uses local-network multicast;
+Windows Firewall may require permission.
 
-## Linux (native Entwicklung; noch nicht auf Linux getestet)
+## Linux (native development; not yet tested on Linux)
 
-Voraussetzungen: Go gemäß `go.mod`, GCC und Grafik-Entwicklungsbibliotheken. Unter Debian/Ubuntu
-lassen sich die nativen Abhängigkeiten beispielsweise so installieren:
+Requirements: the Go version from `go.mod`, GCC, and graphics development libraries. On Debian/Ubuntu,
+install the native dependencies with:
 
 ```bash
 sudo apt-get update
@@ -152,31 +151,40 @@ bash build-linux.sh
 ./dist/Multimeter-Mirror --demo
 ```
 
-Go separat in der benötigten Version installieren, wenn das Distributionspaket älter ist.
-Die App benötigt eine grafische Sitzung und funktionierende OpenGL-Treiber. Ergebnis ist das native
-Binary `dist/Multimeter-Mirror` plus Lizenztexte, noch kein DEB/RPM/AppImage.
-Für die normale Entwicklungsumgebung auf Linux `go test ./...` ausführen.
+Install Go separately if the distribution package is too old. The app requires a graphical session
+and working OpenGL drivers. The result is a native `dist/Multimeter-Mirror` binary with license texts,
+not a DEB, RPM, or AppImage package. Run `go test ./...` in the normal Linux development environment.
+
+## Interface language
+
+The app reads the device's preferred language at startup: German (`de`, including regional variants)
+or English. Unsupported languages fall back to English. Restart after changing the device language.
+Buttons, settings, measurement labels, connection status, and application-defined errors are translated.
+Instrument identity strings, physical units, SCPI commands, filenames, and operating-system error
+details are not translated. English source strings and German translations live in `internal/i18n/`.
+Apple permission descriptions are provided in `resources/localizations/{en,de}.lproj/InfoPlist.strings`.
+App property lists declare both supported languages and English as the development language.
 
 ## GitHub Actions
 
-`check.yml` läuft bei Push, Pull Request und manuellem Start auf einem macOS-Runner:
-Versionskonsistenz, Offline-Tests, Race-Tests, macOS-App und unsigniertes iOS-arm64-Binary.
-Der Workflow greift auf kein Multimeter und keine persönlichen Apple-Zertifikate zu.
-Er veröffentlicht keine Releases. Windows-/Linux-Runner und signierte Release-Pakete sind noch offen.
-Der erste tatsächliche GitHub-Lauf kann erst nach dem Push geprüft werden.
+`check.yml` runs on a macOS runner for pushes, pull requests, and manual dispatch. It checks version
+consistency, runs offline and race tests, builds the macOS app, and compiles an unsigned iOS arm64
+binary. It does not access a multimeter or personal Apple signing certificates, and does not publish
+releases. Windows/Linux runners and signed release packages remain future work. The actual GitHub
+workflow can only be verified after it has been pushed and run.
 
-## Version und Grenzen der Prüfung
+## Verification limits
 
-`python3 scripts/version.py --check` verhindert abweichende Versionsnummern in App und Paketen.
-Die Befehle für macOS und iOS sind lokal geprüft. Eine erfolgreiche iOS-Kompilierung ersetzt keinen
-Test auf dem physischen iPhone. Windows und Linux sind dokumentierte Build-Wege, keine behaupteten
-bereits bestandenen Plattformtests.
+`python3 scripts/version.py --check` detects differing version fields and app IDs across code and
+packaging. The macOS and iOS commands have been checked locally. Successful compilation does not
+replace a physical iPhone test. Windows and Linux remain documented build paths, not claimed platform
+test results.
 
-## Offizielle Hinweise
+## Official references
 
-- [Fyne: Voraussetzungen je Plattform](https://docs.fyne.io/started/quick/)
-- [Fyne: Desktop-Paketierung](https://docs.fyne.io/started/packaging/)
-- [Fyne: Cross-Compiling](https://docs.fyne.io/started/cross-compiling/)
-- [Apple: Bundle-ID und erlaubte Zeichen](https://developer.apple.com/documentation/BundleResources/Information-Property-List/CFBundleIdentifier)
-- [Apple: App-ID und Provisionierung](https://developer.apple.com/help/account/identifiers/register-an-app-id)
-- [Apple: Entwicklermodus](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)
+- [Fyne: platform prerequisites](https://docs.fyne.io/started/quick/)
+- [Fyne: desktop packaging](https://docs.fyne.io/started/packaging/)
+- [Fyne: cross-compiling](https://docs.fyne.io/started/cross-compiling/)
+- [Apple: bundle ID syntax](https://developer.apple.com/documentation/BundleResources/Information-Property-List/CFBundleIdentifier)
+- [Apple: app IDs and provisioning](https://developer.apple.com/help/account/identifiers/register-an-app-id)
+- [Apple: Developer Mode](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)

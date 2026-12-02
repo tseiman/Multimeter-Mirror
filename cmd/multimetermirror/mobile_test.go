@@ -9,10 +9,19 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"github.com/tseiman/Multimeter-Mirror/internal/display"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
 func TestLandscapeDashboardAndUnitOverlay(t *testing.T) {
+	previous := i18n.Language()
+	t.Cleanup(func() { i18n.SetLocale(previous) })
+	for _, language := range []string{"de", "en"} {
+		t.Run(language, func(t *testing.T) { i18n.SetLocale(language); checkLandscapeDashboardAndUnitOverlay(t) })
+	}
+}
+
+func checkLandscapeDashboardAndUnitOverlay(t *testing.T) {
 	application := test.NewApp()
 	defer application.Quit()
 	application.Settings().SetTheme(meterTheme{})
@@ -84,12 +93,12 @@ func TestLandscapeDashboardAndUnitOverlay(t *testing.T) {
 			if value.Text == "A" {
 				unitA = value
 			}
-			if value.Text == "Übernehmen" {
+			if value.Text == i18n.T("Apply") {
 				saveButton = value
 			}
 		case *widget.Select:
 			for _, option := range value.Options {
-				if option == "keiner" {
+				if option == i18n.T("no prefix") {
 					prefix = value
 				}
 				if option == "AC+DC" {
@@ -158,7 +167,7 @@ func TestDisconnectedVersionAndStoredRange(t *testing.T) {
 	if !d.rangeBar.Visible() {
 		t.Fatal("stored range preference lost")
 	}
-	if d.footer.Text != "Nur Anzeige · keine Geräteeinstellungen · v"+appVersion {
+	if d.footer.Text != i18n.T("Read-only display · no instrument settings")+" · v"+appVersion {
 		t.Fatal(d.footer.Text)
 	}
 }

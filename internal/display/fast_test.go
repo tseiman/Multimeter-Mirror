@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 	"image/color"
 	"net"
@@ -43,12 +44,12 @@ func TestPrimaryModes(t *testing.T) {
 		value               float64
 		label, number, unit string
 	}{
-		{"VOLT", 6.0023, "Spannung", "6.00230", "V DC"},
-		{"CURR", 0.012345, "Strom", "12.3450", "mA DC"},
+		{"VOLT", 6.0023, i18n.T("Voltage"), "6.00230", "V DC"},
+		{"CURR", 0.012345, i18n.T("Current"), "12.3450", "mA DC"},
 		{"DIOD", 0.612345, "Diode", "612.345", "mV"},
 		{"DIOD", 9.9e37, "Diode", "OPEN", "V"},
-		{"CONT", 0.125, "Durchgang", "125.000", "mΩ"},
-		{"CONT", 1e9, "Durchgang", "OPEN", "Ω"},
+		{"CONT", 0.125, i18n.T("Continuity"), "125.000", "mΩ"},
+		{"CONT", 1e9, i18n.T("Continuity"), "OPEN", "Ω"},
 	} {
 		field := MainField(tc.value, meter.State{Function: tc.mode})
 		if field.Label != tc.label || field.Number != tc.number || field.Unit != tc.unit {
@@ -178,7 +179,7 @@ func TestACVoltageFrequencyUsesCorrectValuesOnPrimaryStream(t *testing.T) {
 	go func() { s := Snapshot{}; done <- e.session(ctx, "fixture", meter.FromConn(a), &s) }()
 	select {
 	case s := <-snapshots:
-		if len(s.Fields) != 2 || s.Fields[0].Label != "Spannung" || s.Fields[0].Unit != "mV AC" || s.Fields[0].Number != "188.462" || s.Fields[1].Number != "501.789" || s.Fields[1].Unit != "?" {
+		if len(s.Fields) != 2 || s.Fields[0].Label != i18n.T("Voltage") || s.Fields[0].Unit != "mV AC" || s.Fields[0].Number != "188.462" || s.Fields[1].Number != "501.789" || s.Fields[1].Unit != "?" {
 			t.Fatalf("wrong mapping: %+v", s.Fields)
 		}
 	case <-time.After(2 * time.Second):
@@ -197,15 +198,15 @@ func TestConnectionStopsAfterThreeFailures(t *testing.T) {
 	e.primaryDial = func(context.Context, string) (*meter.Client, error) { attempts++; return nil, fmt.Errorf("offline") }
 	ctx := e.begin()
 	e.run(ctx, "offline")
-	if attempts != 3 || last.Connected || !strings.Contains(last.Status, "Einstellungen") {
+	if attempts != 3 || last.Connected || !strings.Contains(last.Status, i18n.T("Settings")) {
 		t.Fatalf("attempts=%d status=%+v", attempts, last)
 	}
 }
 func TestSecondaryLabelsFollowExplicitUnit(t *testing.T) {
-	if f := SecondField(123, SecondaryMeaning{}); f.Label != "unbekannt" {
+	if f := SecondField(123, SecondaryMeaning{}); f.Label != i18n.T("unknown") {
 		t.Fatal(f)
 	}
-	if f := SecondField(123, SecondaryMeaning{Unit: "Hz"}); f.Label != "Frequenz" {
+	if f := SecondField(123, SecondaryMeaning{Unit: "Hz"}); f.Label != i18n.T("Frequency") {
 		t.Fatal(f)
 	}
 }

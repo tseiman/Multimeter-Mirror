@@ -2,7 +2,7 @@ package display
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"math"
 	"net"
 	"strings"
@@ -10,7 +10,18 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
+)
+
+// Demo mode identifiers are independent of translated menu labels.
+const (
+	DemoPower      = "power"
+	DemoSecondary  = "secondary"
+	DemoVoltage    = "voltage"
+	DemoCurrent    = "current"
+	DemoDiode      = "diode"
+	DemoContinuity = "continuity"
 )
 
 type Snapshot struct {
@@ -41,7 +52,7 @@ type Engine struct {
 }
 
 func NewEngine(update func(Snapshot)) *Engine {
-	return &Engine{demoMode: "Leistung", update: update, secondaryDial: meter.Dial, primaryDial: meter.Dial, retryDelay: 3 * time.Second}
+	return &Engine{demoMode: DemoPower, update: update, secondaryDial: meter.Dial, primaryDial: meter.Dial, retryDelay: 3 * time.Second}
 }
 func (e *Engine) Stop() {
 	e.epoch.Add(1)
@@ -63,7 +74,7 @@ func (e *Engine) SetRangeVisible(value bool) { e.mu.Lock(); e.showRange = value;
 func (e *Engine) rangeVisible() bool         { e.mu.Lock(); defer e.mu.Unlock(); return e.showRange }
 func (e *Engine) SetMeaning(value SecondaryMeaning) error {
 	if value.Unit != "" && !value.Valid() {
-		return fmt.Errorf("Bitte eine gültige Einheit auswählen")
+		return errors.New(i18n.T("Select a valid unit"))
 	}
 	e.mu.Lock()
 	e.meaning = value
@@ -181,13 +192,13 @@ func (e *Engine) Start(host, port string) {
 	go e.run(ctx, address)
 }
 func (e *Engine) run(ctx context.Context, address string) {
-	snap := Snapshot{Status: "Verbinde …"}
+	snap := Snapshot{Status: i18n.T("Connecting …")}
 	failures := 0
 	for ctx.Err() == nil {
 		snap.Connected = false
 		snap.Fields = nil
 		snap.SecondaryAvailable = false
-		snap.Status = "Verbinde …"
+		snap.Status = i18n.T("Connecting …")
 		e.publish(ctx, snap)
 		client, err := e.primaryDial(ctx, address)
 		if err == nil {
@@ -218,9 +229,9 @@ func (e *Engine) run(ctx context.Context, address string) {
 			snap.Updated = time.Time{}
 		}
 		failures++
-		snap.Status = "Getrennt · erneuter Versuch"
+		snap.Status = i18n.T("Disconnected · retrying")
 		if failures >= 3 {
-			snap.Status = "Getrennt · bitte in Einstellungen verbinden"
+			snap.Status = i18n.T("Disconnected · connect in Settings")
 		}
 		if err != nil {
 			snap.Error = err.Error()
@@ -249,7 +260,7 @@ func (e *Engine) session(parent context.Context, address string, c *meter.Client
 		return err
 	}
 	if !strings.Contains(identity, "HMC8012") {
-		return fmt.Errorf("Kein HMC8012 an dieser Adresse")
+		return errors.New(i18n.T("No HMC8012 at this address"))
 	}
 	snap.Identity = identity
 	snap.Connected = true
@@ -374,33 +385,33 @@ func (e *Engine) Demo() {
 			current := 0.012 + 0.0005*math.Sin(seconds*0.8)
 			state := meter.State{Function: "VOLT", Range: 40}
 			value := voltage
-			if mode == "Strom" {
+			if mode == DemoCurrent {
 				state.Function = "CURR"
 				state.Range = 0.02
 				value = current
 			}
-			if mode == "Diode" {
+			if mode == DemoDiode {
 				state.Function = "DIOD"
 				value = 0.612 + 0.001*math.Sin(seconds)
 			}
-			if mode == "Durchgang" {
+			if mode == DemoContinuity {
 				state.Function = "CONT"
 				value = 0.18 + 0.01*math.Sin(seconds)
 			}
 			fields := []Field{MainField(value, state)}
 			meaning := e.Meaning()
-			available := mode == "Leistung" || mode == "Zweitwert"
+			available := mode == DemoPower || mode == DemoSecondary
 			if available {
 				fields = append(fields, SecondField(current, meaning))
 			}
-			if mode == "Leistung" {
+			if mode == DemoPower {
 				fields = append(fields, PowerField(voltage*current))
 			}
 			rangeReading := RangeReading{}
 			if e.rangeVisible() {
 				rangeReading = MakeRange(value, state)
 			}
-			e.publish(ctx, Snapshot{Fields: fields, Connected: true, Demo: true, SecondaryAvailable: available, Meaning: meaning, Identity: "Lokale Demo · keine Geräteverbindung", Status: "DEMO", Updated: time.Now(), Rate: 20, Range: rangeReading})
+			e.publish(ctx, Snapshot{Fields: fields, Connected: true, Demo: true, SecondaryAvailable: available, Meaning: meaning, Identity: i18n.T("Local demo · no instrument connection"), Status: "DEMO", Updated: time.Now(), Rate: 20, Range: rangeReading})
 			if !pause(ctx, 50*time.Millisecond) {
 				return
 			}

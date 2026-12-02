@@ -13,7 +13,8 @@ import "C"
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"sort"
 	"time"
 	"unsafe"
@@ -31,7 +32,7 @@ func Discover(ctx context.Context) ([]Device, error) {
 	}
 	raw := C.hmc_discover(C.double(seconds))
 	if raw == nil {
-		return nil, fmt.Errorf("Bonjour-Suche nicht verfügbar")
+		return nil, errors.New(i18n.T("Bonjour discovery unavailable"))
 	}
 	defer C.free(unsafe.Pointer(raw))
 	var devices []Device
@@ -39,7 +40,7 @@ func Discover(ctx context.Context) ([]Device, error) {
 		return nil, err
 	}
 	if len(devices) == 0 {
-		return nil, fmt.Errorf("Kein HMC8012 gefunden. Lokalen Netzwerkzugriff prüfen oder Adresse eingeben.")
+		return nil, errors.New(i18n.T("No HMC8012 found. Check local network access or enter its address."))
 	}
 	sort.Slice(devices, func(i, j int) bool { return devices[i].Name < devices[j].Name })
 	return devices, nil

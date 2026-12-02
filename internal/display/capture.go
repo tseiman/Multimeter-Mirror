@@ -3,6 +3,7 @@ package display
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -11,8 +12,9 @@ import (
 	"runtime"
 	"time"
 
-	_ "golang.org/x/image/bmp"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
+	_ "golang.org/x/image/bmp"
 )
 
 func ScreenshotDirectory() (string, error) {
@@ -28,14 +30,14 @@ func ScreenshotDirectory() (string, error) {
 
 func SaveDeviceImage(raw []byte, dir string, now time.Time) (path string, err error) {
 	if len(raw) == 0 || len(raw) > meter.MaxImage {
-		return "", fmt.Errorf("Ungültige Bildgröße")
+		return "", errors.New(i18n.T("Invalid image size"))
 	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(raw))
 	if err != nil {
-		return "", fmt.Errorf("Gerätebild nicht lesbar: %w", err)
+		return "", fmt.Errorf(i18n.T("Cannot decode instrument image: %w"), err)
 	}
 	if config.Width <= 0 || config.Height <= 0 || config.Width > 2048 || config.Height > 2048 {
-		return "", fmt.Errorf("Ungültige Bildabmessungen")
+		return "", errors.New(i18n.T("Invalid image dimensions"))
 	}
 	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
@@ -75,7 +77,7 @@ func SaveDeviceImage(raw []byte, dir string, now time.Time) (path string, err er
 // It saves the complete real instrument image as a lossless PNG, not our UI.
 func (e *Engine) CaptureScreenshot(ctx context.Context, dir string) (string, error) {
 	if !e.capturing.CompareAndSwap(false, true) {
-		return "", fmt.Errorf("Ein Gerätebild wird bereits abgerufen")
+		return "", errors.New(i18n.T("An instrument image is already being retrieved"))
 	}
 	defer e.capturing.Store(false)
 	e.mu.Lock()
@@ -84,14 +86,14 @@ func (e *Engine) CaptureScreenshot(ctx context.Context, dir string) (string, err
 	isDemo := e.isDemo
 	e.mu.Unlock()
 	if isDemo || !connected {
-		return "", fmt.Errorf("Für ein echtes Gerätebild bitte mit dem HMC8012 verbinden")
+		return "", errors.New(i18n.T("Connect to the HMC8012 to capture its display"))
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	raw, err := client.Screenshot()
 	if err != nil {
-		return "", fmt.Errorf("Bildübertragung über bestehende Verbindung (HCOP:DATA?): %w", err)
+		return "", fmt.Errorf(i18n.T("Image transfer over the existing connection (HCOP:DATA?): %w"), err)
 	}
 	if err = ctx.Err(); err != nil {
 		return "", err

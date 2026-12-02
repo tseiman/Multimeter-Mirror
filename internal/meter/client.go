@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"io"
 	"math"
 	"net"
@@ -59,7 +60,7 @@ func FromConn(conn net.Conn) *Client {
 func (c *Client) Close() error { return c.conn.Close() }
 func (c *Client) send(command string) error {
 	if !Permit(command) {
-		return fmt.Errorf("Befehl gesperrt: %q", command)
+		return fmt.Errorf(i18n.T("Command blocked: %q"), command)
 	}
 	_ = c.conn.SetDeadline(time.Now().Add(8 * time.Second))
 	_, err := io.WriteString(c.conn, command+"\n")
@@ -72,7 +73,7 @@ func (c *Client) TextTimeout(command string, timeout time.Duration) (string, err
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if command == "HCOP:DATA?" {
-		return "", errors.New("Binärantwort als Text gesperrt")
+		return "", errors.New(i18n.T("Binary response cannot be read as text"))
 	}
 	if err := c.send(command); err != nil {
 		return "", err
@@ -81,7 +82,7 @@ func (c *Client) TextTimeout(command string, timeout time.Duration) (string, err
 	for {
 		line, err := c.reader.ReadString('\n')
 		if len(line) > 65536 {
-			return "", errors.New("Textantwort zu groß")
+			return "", errors.New(i18n.T("Text response too large"))
 		}
 		if err != nil {
 			return "", err
@@ -119,14 +120,14 @@ func ReadBlock(r *bufio.Reader) ([]byte, error) {
 		return nil, err
 	}
 	if marker != '#' {
-		return nil, errors.New("Screenshot ohne Binärkopf")
+		return nil, errors.New(i18n.T("Screenshot has no binary header"))
 	}
 	digit, err := r.ReadByte()
 	if err != nil {
 		return nil, err
 	}
 	if digit < '1' || digit > '9' {
-		return nil, errors.New("Unbekannte Binärblocklänge")
+		return nil, errors.New(i18n.T("Unknown binary block length"))
 	}
 	length := make([]byte, int(digit-'0'))
 	if _, err = io.ReadFull(r, length); err != nil {
@@ -134,12 +135,12 @@ func ReadBlock(r *bufio.Reader) ([]byte, error) {
 	}
 	for _, b := range length {
 		if b < '0' || b > '9' {
-			return nil, errors.New("Ungültiger Binärkopf")
+			return nil, errors.New(i18n.T("Invalid binary header"))
 		}
 	}
 	count, err := strconv.Atoi(string(length))
 	if err != nil || count <= 0 || count > MaxImage {
-		return nil, errors.New("Ungültige Bildgröße")
+		return nil, errors.New(i18n.T("Invalid image size"))
 	}
 	data := make([]byte, count)
 	_, err = io.ReadFull(r, data)
@@ -149,7 +150,7 @@ func ReadBlock(r *bufio.Reader) ([]byte, error) {
 func Number(s string) (float64, error) {
 	value, err := strconv.ParseFloat(strings.Trim(s, "\" \r\n"), 64)
 	if err == nil && (math.IsNaN(value) || math.IsInf(value, 0)) {
-		err = errors.New("Nicht endlicher Messwert")
+		err = errors.New(i18n.T("Non-finite reading"))
 	}
 	return value, err
 }

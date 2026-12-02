@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
@@ -93,32 +94,32 @@ func MainField(value float64, state meter.State) Field {
 	unit, signal := "", ""
 	switch state.Function {
 	case "VOLT":
-		field.Label = "Spannung"
+		field.Label = i18n.T("Voltage")
 		unit = "V"
 		signal = "DC"
 	case "VOLT:AC":
-		field.Label = "Spannung"
+		field.Label = i18n.T("Voltage")
 		unit = "V"
 		signal = "AC"
 	case "CURR":
-		field.Label = "Strom"
+		field.Label = i18n.T("Current")
 		unit = "A"
 		signal = "DC"
 	case "CURR:AC":
-		field.Label = "Strom"
+		field.Label = i18n.T("Current")
 		unit = "A"
 		signal = "AC"
 	case "RES":
-		field.Label = "Widerstand · 2W"
+		field.Label = i18n.T("Resistance · 2W")
 		unit = "Ω"
 	case "FRES":
-		field.Label = "Widerstand · 4W"
+		field.Label = i18n.T("Resistance · 4W")
 		unit = "Ω"
 	case "CAP":
-		field.Label = "Kapazität"
+		field.Label = i18n.T("Capacitance")
 		unit = "F"
 	case "FREQ", "FREQ:CURR":
-		field.Label = "Frequenz"
+		field.Label = i18n.T("Frequency")
 		unit = "Hz"
 	case "DIOD":
 		field.Label = "Diode"
@@ -127,13 +128,13 @@ func MainField(value float64, state meter.State) Field {
 			return Field{Role: Main, Label: field.Label, Number: "OPEN", Unit: unit}
 		}
 	case "CONT":
-		field.Label = "Durchgang"
+		field.Label = i18n.T("Continuity")
 		unit = "Ω"
 		if value >= 4000 {
 			return Field{Role: Main, Label: field.Label, Number: "OPEN", Unit: unit}
 		}
 	case "SENS":
-		field.Label = "Temperatur"
+		field.Label = i18n.T("Temperature")
 		unit = map[string]string{"C": "°C", "K": "K", "F": "°F"}[state.TemperatureUnit]
 	default:
 		field.Label = state.Function
@@ -150,9 +151,9 @@ func MainField(value float64, state meter.State) Field {
 	return field
 }
 func SecondField(value float64, meaning SecondaryMeaning) Field {
-	field := Field{Role: Secondary, Label: "unbekannt", Number: NumberText(value), Unit: "?", Unknown: true}
+	field := Field{Role: Secondary, Label: i18n.T("unknown"), Number: NumberText(value), Unit: "?", Unknown: true}
 	if meaning.Valid() {
-		field.Label = map[string]string{"V": "Spannung", "A": "Strom", "Ω": "Widerstand", "Hz": "Frequenz", "W": "Leistung", "F": "Kapazität", "°C": "Temperatur", "K": "Temperatur", "°F": "Temperatur", "dB": "Pegel", "dBm": "Pegel"}[meaning.Unit]
+		field.Label = map[string]string{"V": i18n.T("Voltage"), "A": i18n.T("Current"), "Ω": i18n.T("Resistance"), "Hz": i18n.T("Frequency"), "W": i18n.T("Power"), "F": i18n.T("Capacitance"), "°C": i18n.T("Temperature"), "K": i18n.T("Temperature"), "°F": i18n.T("Temperature"), "dB": i18n.T("Level"), "dBm": i18n.T("Level")}[meaning.Unit]
 		field.Number = NumberText(value / meaning.Multiplier())
 		field.Unit = meaning.Label()
 		field.Unknown = false
@@ -162,5 +163,5 @@ func SecondField(value float64, meaning SecondaryMeaning) Field {
 }
 func PowerField(value float64) Field {
 	number, unit := Engineering(value, "W")
-	return Field{Role: Power, Label: "Leistung", Number: number, Unit: unit}
+	return Field{Role: Power, Label: i18n.T("Power"), Number: number, Unit: unit}
 }

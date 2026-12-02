@@ -1,42 +1,45 @@
 # Multimeter-Mirror
 
-Schnelle Messwertanzeige für ein Multimeter am Arbeitsplatz. Die aktuelle Implementierung
-unterstützt das **Rohde & Schwarz/HAMEG HMC8012** über LAN/SCPI. Andere Multimeter sind noch
-nicht implementiert. Die App heißt **Multimeter Mirror**. Die App-ID ist seit 0.3.7
-`de.mdnetwork.ts.multimetermirror` (Reverse-DNS-Schreibweise ohne Bindestriche).
-Dies ist eine neue App-Identität: Verbindung und Bereichsanzeige müssen einmal neu eingestellt
-werden; iOS legt einen eigenen Datenbereich an. Xcode erstellt das passende Provisionierungsprofil
-mit dem vorhandenen Entwicklungszertifikat. Details stehen in [docs/BUILD.md](docs/BUILD.md).
+A fast desktop and mobile readout for a multimeter at your workbench. The current implementation
+supports the **Rohde & Schwarz/HAMEG HMC8012** over LAN/SCPI. Other instruments are not implemented yet.
+The application is named **Multimeter Mirror**. Since 0.3.7, its application ID is
+`de.mdnetwork.ts.multimetermirror`, using reverse-DNS notation without hyphens.
+That ID introduced a separate application identity, with fresh connection and range preferences
+and a separate iOS data container. See [docs/BUILD.md](docs/BUILD.md) for signing details.
 
-Hauptziel ist **iOS im Querformat**, auf gemeinsamer Go/Fyne-Basis mit der Desktop-App.
+The primary target is **iOS in landscape orientation**, sharing a Go/Fyne codebase with the desktop app.
+The interface uses **German or English according to the device language**, with English as the fallback.
+Restart the app after changing the language. Documentation and code comments are always written in
+English unless explicitly requested otherwise.
 
-## Stand und Plattformen
+## Version and platforms
 
-Aktueller Ausgangsstand: **0.3.7 / Build 10**. Die Versionsdatei ist [`VERSION`](VERSION).
+Current version: **0.3.8 / Build 11**. The version file is [`VERSION`](VERSION).
 
-| Plattform | Stand | Build |
+| Platform | Status | Build |
 | --- | --- | --- |
-| iOS / iPadOS | Auf echtem iPhone gestartet; Layout und weitere Messwertkombinationen noch offen | Xcode-Projekt oder `python3 build_ios.py` |
-| macOS | Laufende Desktop-App, Layout beibehalten | `bash build-mac.sh` |
-| Windows | Quellbasis vorgesehen, noch nicht auf Windows geprüft | `./build-windows.ps1` in PowerShell mit Go und GCC |
-| Linux | Quellbasis vorgesehen, noch nicht auf Linux geprüft | `bash build-linux.sh` mit Go, GCC und Grafik-Headern |
+| iOS / iPadOS | Started on a physical iPhone; layout and more measurement combinations still need work | Xcode project or `python3 build_ios.py` |
+| macOS | Working desktop app; preserve its accepted layout | `bash build-mac.sh` |
+| Windows | Intended source compatibility; not tested on Windows yet | `./build-windows.ps1` in PowerShell with Go and GCC |
+| Linux | Intended source compatibility; not tested on Linux yet | `bash build-linux.sh` with Go, GCC, and graphics headers |
 
-Die vollständigen Voraussetzungen, Befehle und Signierhinweise stehen in
-[docs/BUILD.md](docs/BUILD.md). **Ab jetzt nur diesen Git-Checkout bearbeiten und dessen
-Xcode-Projekt öffnen.** Alte ZIP-Ordner sind keine aktuellen Entwicklungsquellen mehr.
+See [docs/BUILD.md](docs/BUILD.md) for prerequisites, commands, and signing instructions.
+**Use this Git checkout and its Xcode project for development.** Previous source ZIP folders are no
+longer the current development source.
 
-## Funktionen
+## Features
 
-- Bis zu drei Messwerte in dichter VFD-Matrixschrift.
-- Optionaler Bereichsbalken direkt beim Hauptwert.
-- Zweite Einheit manuell über `?`; vorher „unbekannt“, danach etwa „Frequenz“ oder „Strom“.
-- Gespeicherte Verbindung beim Start versuchen; nach drei Fehlschlägen manuelle Eingabe abwarten.
-- Original-Gerätebild auf Knopfdruck lokal als PNG speichern.
-- Rein lesende SCPI-Allowlist; keine Messfunktionen umschalten oder Gerätekonfiguration speichern.
+- Up to three readings in a dense, square VFD matrix font.
+- Optional range bar directly below the primary reading.
+- Explicit secondary-unit selection through `?`; the label changes from unknown to the selected
+  measurement, such as frequency or current.
+- Connect to the saved instrument at startup; stop after three failures and wait for manual interaction.
+- Save the original instrument display locally as a PNG on request.
+- Strictly read-only SCPI allowlist: no measurement-mode changes or persistent configuration writes.
 
-## Schnellstart auf dem Mac
+## Quick start on macOS
 
-Go gemäß `go.mod` und Xcode Command Line Tools vorausgesetzt:
+Install the Go version specified in `go.mod` and the Xcode Command Line Tools, then run:
 
 ```bash
 go test ./...
@@ -45,36 +48,37 @@ go run ./cmd/multimetermirror --demo
 bash build-mac.sh
 ```
 
-Für ein echtes Gerät in den Einstellungen Hostname oder IP und Port angeben; SCPI-Port ist
-normalerweise 5025. Es bleibt noch ein bisheriger Gerätehostname als Erststart-Vorgabe im Code;
-über die Einstellungen lässt sich jede HMC8012-Adresse dauerhaft lokal speichern.
-Die Demo öffnet keine Geräteverbindung. Tests und CI verwenden keine Hardware.
+For a physical instrument, enter its hostname or IP address and port in Settings; the usual SCPI
+port is 5025. A previous instrument hostname remains as the first-run default in the code.
+Settings can save any HMC8012 address locally. Demo mode does not connect to an instrument.
+Tests and CI do not use physical hardware.
 
-## Aufbau
+## Source layout
 
-| Pfad | Inhalt |
+| Path | Contents |
 | --- | --- |
-| `cmd/multimetermirror/` | Oberfläche und Programmstart |
-| `internal/display/` | Polling, Formatierung, VFD, Bereich und Bildspeicherung |
-| `internal/meter/` | SCPI-Verbindung und Bonjour-Gerätesuche |
-| `MultimeterMirror.xcodeproj/` | Gemeinsames Xcode-Projekt für iPhone/iPad |
-| `iOS/` | App-Plist und lokale Signierkonfiguration |
-| `scripts/version.py` | Versionsfelder prüfen oder gemeinsam aktualisieren |
-| `.github/workflows/check.yml` | Offline-Tests sowie macOS- und unsignierter iOS-Build |
+| `cmd/multimetermirror/` | User interface and application startup |
+| `internal/display/` | Polling, formatting, VFD rendering, range, and image capture |
+| `internal/meter/` | SCPI transport and Bonjour instrument discovery |
+| `internal/i18n/` | Device-language selection and German translations of English source strings |
+| `resources/localizations/` | Localized Apple permission descriptions |
+| `MultimeterMirror.xcodeproj/` | Shared Xcode project for iPhone/iPad |
+| `iOS/` | App property list and local signing configuration |
+| `scripts/version.py` | Check and update shared version fields and check app-ID consistency |
+| `.github/workflows/check.yml` | Offline tests, macOS build, and unsigned iOS build |
 
-## Bekannte offene Punkte
+## Known limitations
 
-Nicht alle frei gewählten Zweitfunktionen werden zuverlässig abgefragt; der dritte „Meas“-Wert
-ist noch nicht allgemein abgebildet. Eine manuelle Einheit ersetzt keinen fehlenden Datenabruf.
-Die Einheit darf nicht aus dem Zahlenwert geraten werden. Das iOS-Layout braucht eigene
-Anpassungen; das akzeptierte macOS-Layout soll erhalten bleiben.
-Nachgewiesene SCPI-Zuordnungen und Grenzen: [docs/SCPI.md](docs/SCPI.md).
+Not every user-selected secondary function is retrieved reliably, and the third “Meas” reading
+is not generally supported yet. Assigning a unit manually cannot supply a missing measurement.
+Do not infer units from numeric values. The iOS layout needs dedicated adjustments while preserving
+the accepted macOS layout. Proven SCPI mappings and limitations are documented in [docs/SCPI.md](docs/SCPI.md).
 
-## Zusammenarbeit und Versionierung
+## Collaboration and versioning
 
-Vor dem Arbeiten bei sauberem Arbeitsstand `git pull --ff-only` ausführen. Änderungen mit
-`git diff` prüfen, zusammenhängend committen und mit `git push` übertragen. Fertige App-Pakete
-und Quelltext-ZIPs werden nicht als Versionsverwaltung verwendet.
+Before starting work with a clean working tree, run `git pull --ff-only`. Review changes with
+`git diff`, commit related changes together, and upload them with `git push`. App packages and
+source ZIP files are not used for version control.
 
 ```bash
 git status
@@ -83,19 +87,18 @@ go test ./...
 python3 scripts/version.py --check
 ```
 
-Eine neue Version gemeinsam in allen notwendigen Dateien setzen:
+Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.8 --build 11
+python3 scripts/version.py 0.3.9 --build 12
 ```
 
-`VERSION`, sichtbare App-Version, Fyne-Metadaten und App-Plists werden zusammen aktualisiert.
-Versionsfelder danach zusammen committen. Release-Tags werden erst für geprüfte Releases
-angelegt; die alte ZIP-Historie wird nicht nachträglich als Git-Historie erfunden.
-Für manuelle Textbearbeitung ist `mcedit` vorgesehen.
+This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
+Commit the version fields together. Create release tags only for tested releases; do not reconstruct
+an invented Git history from old source ZIP files. Use `mcedit` for manual text editing.
 
-## Lizenz
+## License
 
-**MIT**, siehe [LICENSE](LICENSE). Die vorhandene Repository-Lizenz wurde beibehalten.
-Die Go-Schrift unterliegt der beiliegenden [GO-FONT-LICENSE.txt](GO-FONT-LICENSE.txt).
-Weitere Abhängigkeiten und feste Modulversionen stehen in `go.mod` und `go.sum`.
+**MIT**, see [LICENSE](LICENSE). The repository's existing license is retained.
+The Go font is covered by [GO-FONT-LICENSE.txt](GO-FONT-LICENSE.txt).
+Dependencies and pinned module versions are listed in `go.mod` and `go.sum`.

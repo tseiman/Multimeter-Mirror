@@ -4,11 +4,12 @@ package meter
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"sort"
 	"strings"
 
 	"github.com/grandcat/zeroconf"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 )
 
 func Discover(ctx context.Context) ([]Device, error) {
@@ -43,7 +44,7 @@ func Discover(ctx context.Context) ([]Device, error) {
 			found[entry.Instance] = Device{entry.Instance, strings.TrimSuffix(entry.HostName, "."), address}
 		case <-ctx.Done():
 			if len(found) == 0 {
-				return nil, fmt.Errorf("Kein HMC8012 gefunden. Adresse kann auch direkt eingegeben werden.")
+				return nil, errors.New(i18n.T("No HMC8012 found. You can also enter its address directly."))
 			}
 			return sortedDevices(found), nil
 		}

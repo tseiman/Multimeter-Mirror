@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/widget"
 	"github.com/tseiman/Multimeter-Mirror/internal/display"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 )
 
 type rangeBar struct {
@@ -27,7 +28,7 @@ func (b *rangeBar) Set(reading display.RangeReading) {
 	b.Refresh()
 }
 func (b *rangeBar) CreateRenderer() fyne.WidgetRenderer {
-	label := canvas.NewText("Bereich Hauptwert", color.NRGBA{152, 177, 183, 255})
+	label := canvas.NewText(i18n.T("Primary range"), color.NRGBA{152, 177, 183, 255})
 	label.TextSize = 11
 	track := canvas.NewRaster(func(w, h int) image.Image { return drawRange(display.RangeReading{}, w, h) })
 	return &rangeRenderer{bar: b, label: label, track: track}
@@ -48,7 +49,7 @@ func (r *rangeRenderer) Layout(size fyne.Size) {
 func (r *rangeRenderer) MinSize() fyne.Size { return fyne.NewSize(440, 32) }
 func (r *rangeRenderer) Refresh() {
 	reading := r.bar.reading
-	r.label.Text = "Bereich nicht verfügbar"
+	r.label.Text = i18n.T("Range unavailable")
 	if reading.Available {
 		n, u := display.Engineering(reading.Upper, reading.Unit)
 		if strings.Contains(n, ".") {

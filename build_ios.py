@@ -49,4 +49,10 @@ if len(binaries) > 1:
     subprocess.run(['xcrun', 'lipo', '-create', *map(str, binaries), '-output', str(output)], check=True)
     for binary in binaries:
         binary.unlink()
+if args.xcode:
+    resources = pathlib.Path(env['TARGET_BUILD_DIR']) / env['UNLOCALIZED_RESOURCES_FOLDER_PATH']
+    for language_dir in (root / 'resources' / 'localizations').glob('*.lproj'):
+        destination = resources / language_dir.name
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(language_dir / 'InfoPlist.strings', destination / 'InfoPlist.strings')
 print('iOS binary:', output)

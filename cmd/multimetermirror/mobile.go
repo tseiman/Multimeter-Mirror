@@ -20,10 +20,11 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/tseiman/Multimeter-Mirror/internal/display"
+	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.7"
+const appVersion = "0.3.8"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -67,7 +68,7 @@ type dashboard struct {
 }
 
 func newDashboard(application fyne.App, window fyne.Window) *dashboard {
-	d := &dashboard{app: application, window: window, status: widget.NewLabel("Getrennt"), footer: widget.NewLabel("Nur Anzeige · keine Geräteeinstellungen")}
+	d := &dashboard{app: application, window: window, status: widget.NewLabel(i18n.T("Disconnected")), footer: widget.NewLabel(i18n.T("Read-only display · no instrument settings"))}
 	d.rangeBar = newRangeBar()
 	d.rangeBar.Hide()
 	d.rows[0] = newReadout(display.Main, nil)
@@ -86,7 +87,7 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 	title.TextSize = 20
 	title.TextStyle.Bold = true
 	connect := widget.NewButtonWithIcon("", theme.SettingsIcon(), d.deviceMenu)
-	d.captureButton = widget.NewButtonWithIcon("Bild", theme.DocumentSaveIcon(), d.captureScreenshot)
+	d.captureButton = widget.NewButtonWithIcon(i18n.T("Image"), theme.DocumentSaveIcon(), d.captureScreenshot)
 	d.captureButton.Disable()
 	full := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { window.SetFullScreen(!window.FullScreen()) })
 	window.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
@@ -102,7 +103,7 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 	d.footer.TextStyle = fyne.TextStyle{Italic: true}
 	d.root = container.NewPadded(container.NewBorder(header, d.footer, nil, nil, rows))
 	d.setRangeVisible(application.Preferences().Bool("showRange"))
-	d.apply(display.Snapshot{Status: "Getrennt"})
+	d.apply(display.Snapshot{Status: i18n.T("Disconnected")})
 	return d
 }
 func (d *dashboard) setRangeVisible(show bool) {
@@ -142,22 +143,22 @@ func (d *dashboard) apply(s display.Snapshot) {
 		}
 	}
 	if len(s.Fields) == 0 {
-		d.rows[0].Set(display.Field{Role: display.Main, Label: "Messwert", Number: "-", Unit: ""})
+		d.rows[0].Set(display.Field{Role: display.Main, Label: i18n.T("Reading"), Number: "-", Unit: ""})
 		d.rows[0].Show()
 	}
 	d.status.SetText(s.Status)
 	if s.Demo {
 		d.status.SetText("DEMO")
 	}
-	footer := "Nur Anzeige · keine Geräteeinstellungen"
+	footer := i18n.T("Read-only display · no instrument settings")
 	if s.Connected {
-		footer = fmt.Sprintf("Live · %.0f Abfragen/s", s.Rate)
+		footer = fmt.Sprintf(i18n.T("Live · %.0f queries/s"), s.Rate)
 
 	}
 	if s.Demo {
-		footer = "Lokale Demo · keine Geräteverbindung"
+		footer = i18n.T("Local demo · no instrument connection")
 		if s.SecondaryAvailable && !s.Meaning.Valid() {
-			footer += " · ? antippen"
+			footer += i18n.T(" · tap ?")
 		}
 	}
 	if s.Error != "" {
@@ -172,7 +173,7 @@ func (d *dashboard) stop() {
 	}
 	d.engine.Stop()
 	d.active = false
-	d.apply(display.Snapshot{Status: "Getrennt"})
+	d.apply(display.Snapshot{Status: i18n.T("Disconnected")})
 }
 
 func (d *dashboard) captureScreenshot() {
@@ -189,19 +190,19 @@ func (d *dashboard) captureScreenshot() {
 		cancel()
 		fyne.Do(func() {
 			d.capturing = false
-			d.captureButton.SetText("Bild")
+			d.captureButton.SetText(i18n.T("Image"))
 			if d.latest.Connected && !d.latest.Demo {
 				d.captureButton.Enable()
 			}
 			if err != nil {
-				dialog.ShowInformation("Gerätebild · v"+appVersion, err.Error(), d.window)
+				dialog.ShowInformation(i18n.T("Instrument image · v")+appVersion, err.Error(), d.window)
 				return
 			}
 			message := path
 			if runtime.GOOS == "ios" {
-				message = "Gespeichert unter Dateien → Auf meinem iPhone/iPad → Multimeter Mirror → HMC8012 Screenshots."
+				message = i18n.T("Saved in Files → On My iPhone/iPad → Multimeter Mirror → HMC8012 Screenshots.")
 			}
-			dialog.ShowInformation("Gerätebild gespeichert", message, d.window)
+			dialog.ShowInformation(i18n.T("Instrument image saved"), message, d.window)
 		})
 	}()
 }
@@ -211,28 +212,28 @@ func (d *dashboard) unitMenu() {
 		return
 	}
 	selected := d.engine.Meaning()
-	prefix := widget.NewSelect([]string{"keiner", "p", "n", "µ", "m", "k", "M", "G"}, nil)
-	prefix.SetSelected("keiner")
+	prefix := widget.NewSelect([]string{i18n.T("no prefix"), "p", "n", "µ", "m", "k", "M", "G"}, nil)
+	prefix.SetSelected(i18n.T("no prefix"))
 	if selected.Prefix != "" {
 		prefix.SetSelected(selected.Prefix)
 	}
-	signal := widget.NewSelect([]string{"ohne", "DC", "AC", "AC+DC"}, nil)
-	signal.SetSelected("ohne")
+	signal := widget.NewSelect([]string{i18n.T("none"), "DC", "AC", "AC+DC"}, nil)
+	signal.SetSelected(i18n.T("none"))
 	if selected.Signal != "" {
 		signal.SetSelected(selected.Signal)
 	}
 	var popup *dialog.CustomDialog
 	var buttons []*widget.Button
-	save := widget.NewButton("Übernehmen", func() {
+	save := widget.NewButton(i18n.T("Apply"), func() {
 		value := display.SecondaryMeaning{Unit: selected.Unit}
-		if prefix.Selected != "keiner" {
+		if prefix.Selected != i18n.T("no prefix") {
 			value.Prefix = prefix.Selected
 		}
-		if signal.Selected != "ohne" {
+		if signal.Selected != i18n.T("none") {
 			value.Signal = signal.Selected
 		}
 		if err := d.engine.SetMeaning(value); err != nil {
-			dialog.ShowInformation("Einheit", err.Error(), d.window)
+			dialog.ShowInformation(i18n.T("Unit"), err.Error(), d.window)
 			return
 		}
 		popup.Hide()
@@ -257,11 +258,11 @@ func (d *dashboard) unitMenu() {
 			if value == "V" || value == "A" {
 				signal.Enable()
 			} else {
-				signal.SetSelected("ohne")
+				signal.SetSelected(i18n.T("none"))
 				signal.Disable()
 			}
 			if value == "dB" || value == "dBm" || value == "°C" || value == "K" || value == "°F" {
-				prefix.SetSelected("keiner")
+				prefix.SetSelected(i18n.T("no prefix"))
 				prefix.Disable()
 			} else {
 				prefix.Enable()
@@ -275,16 +276,16 @@ func (d *dashboard) unitMenu() {
 		grid.Add(button)
 	}
 	if selected.Unit != "V" && selected.Unit != "A" {
-		signal.SetSelected("ohne")
+		signal.SetSelected(i18n.T("none"))
 		signal.Disable()
 	}
-	hint := widget.NewLabel("Nur Zuordnung in der App. Bei einer Änderung der Zweitfunktion bitte erneut prüfen.")
+	hint := widget.NewLabel(i18n.T("App display assignment only. Recheck this selection after changing the secondary function."))
 	hint.Wrapping = fyne.TextWrapWord
-	fields := container.NewGridWithColumns(2, widget.NewForm(widget.NewFormItem("Vorsatz", prefix)), widget.NewForm(widget.NewFormItem("Signal", signal)))
+	fields := container.NewGridWithColumns(2, widget.NewForm(widget.NewFormItem(i18n.T("Prefix"), prefix)), widget.NewForm(widget.NewFormItem("Signal", signal)))
 	content := container.NewVBox(grid, fields, hint)
-	popup = dialog.NewCustomWithoutButtons("Zweitwert · Einheit wählen", content, d.window)
-	cancel := widget.NewButton("Abbrechen", func() { popup.Hide() })
-	clear := widget.NewButton("Zurück auf ?", func() { _ = d.engine.SetMeaning(display.SecondaryMeaning{}); popup.Hide() })
+	popup = dialog.NewCustomWithoutButtons(i18n.T("Secondary reading · choose unit"), content, d.window)
+	cancel := widget.NewButton(i18n.T("Cancel"), func() { popup.Hide() })
+	clear := widget.NewButton(i18n.T("Reset to ?"), func() { _ = d.engine.SetMeaning(display.SecondaryMeaning{}); popup.Hide() })
 	popup.SetButtons([]fyne.CanvasObject{clear, cancel, save})
 	popup.Resize(fyne.NewSize(min(650, d.window.Canvas().Size().Width-32), min(310, d.window.Canvas().Size().Height-24)))
 	popup.Show()
@@ -293,7 +294,7 @@ func (d *dashboard) unitMenu() {
 func (d *dashboard) deviceMenu() {
 	host := widget.NewEntry()
 	host.SetText(d.app.Preferences().StringWithFallback("host", "R-HMC8012-00082.local"))
-	host.SetPlaceHolder("Hostname oder IP-Adresse")
+	host.SetPlaceHolder(i18n.T("Hostname or IP address"))
 	port := widget.NewEntry()
 	port.SetText(d.app.Preferences().StringWithFallback("port", "5025"))
 	info := widget.NewLabel("")
@@ -302,7 +303,7 @@ func (d *dashboard) deviceMenu() {
 		info.SetText(d.latest.Identity)
 	}
 	choices := widget.NewSelect([]string{}, nil)
-	choices.PlaceHolder = "Gefundene Geräte"
+	choices.PlaceHolder = i18n.T("Discovered instruments")
 	choices.Hide()
 	var found []meter.Device
 	choices.OnChanged = func(name string) {
@@ -313,11 +314,11 @@ func (d *dashboard) deviceMenu() {
 		}
 	}
 	var popup *dialog.CustomDialog
-	connect := widget.NewButton("Verbinden", func() {
+	connect := widget.NewButton(i18n.T("Connect"), func() {
 		address := strings.TrimSpace(host.Text)
 		number, err := strconv.Atoi(port.Text)
 		if address == "" || strings.Contains(address, "/") || err != nil || number < 1 || number > 65535 {
-			info.SetText("Bitte eine Geräteadresse und einen gültigen Port eingeben.")
+			info.SetText(i18n.T("Enter an instrument address and a valid port."))
 			return
 		}
 		d.app.Preferences().SetString("host", address)
@@ -330,7 +331,7 @@ func (d *dashboard) deviceMenu() {
 		popup.Hide()
 	})
 	connect.Importance = widget.HighImportance
-	search := widget.NewButtonWithIcon("Geräte suchen", theme.SearchIcon(), nil)
+	search := widget.NewButtonWithIcon(i18n.T("Find instruments"), theme.SearchIcon(), nil)
 	search.OnTapped = func() {
 		if d.cancelSearch != nil {
 			d.cancelSearch()
@@ -338,7 +339,7 @@ func (d *dashboard) deviceMenu() {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 		d.cancelSearch = cancel
 		search.Disable()
-		info.SetText("Suche im lokalen Netzwerk …")
+		info.SetText(i18n.T("Searching the local network …"))
 		go func() {
 			devices, err := meter.Discover(ctx)
 			fyne.Do(func() {
@@ -355,17 +356,17 @@ func (d *dashboard) deviceMenu() {
 				choices.Options = names
 				choices.Refresh()
 				choices.Show()
-				info.SetText(fmt.Sprintf("%d Gerät(e) gefunden", len(devices)))
+				info.SetText(fmt.Sprintf(i18n.T("%d instrument(s) found"), len(devices)))
 			})
 		}()
 	}
-	form := widget.NewForm(widget.NewFormItem("Gerät", host), widget.NewFormItem("Port", port))
-	rangeCheck := widget.NewCheck("Bereichsbalken beim Hauptwert anzeigen", d.setRangeVisible)
+	form := widget.NewForm(widget.NewFormItem(i18n.T("Instrument"), host), widget.NewFormItem("Port", port))
+	rangeCheck := widget.NewCheck(i18n.T("Show range bar below the primary reading"), d.setRangeVisible)
 	rangeCheck.SetChecked(d.rangeBar.Visible())
 	demoButton := widget.NewButton("Demo", func() { popup.Hide(); d.demoMenu() })
-	popup = dialog.NewCustomWithoutButtons("Einstellungen", container.NewVScroll(container.NewVBox(rangeCheck, form, search, choices, info, demoButton)), d.window)
-	disconnect := widget.NewButton("Trennen", func() { d.stop(); popup.Hide() })
-	closeButton := widget.NewButton("Schließen", func() { popup.Hide() })
+	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(container.NewVBox(rangeCheck, form, search, choices, info, demoButton)), d.window)
+	disconnect := widget.NewButton(i18n.T("Disconnect"), func() { d.stop(); popup.Hide() })
+	closeButton := widget.NewButton(i18n.T("Close"), func() { popup.Hide() })
 	popup.SetButtons([]fyne.CanvasObject{disconnect, closeButton, connect})
 	popup.SetOnClosed(func() {
 		if d.cancelSearch != nil {
@@ -376,14 +377,22 @@ func (d *dashboard) deviceMenu() {
 	popup.Show()
 }
 func (d *dashboard) demoMenu() {
-	mode := widget.NewSelect([]string{"Leistung", "Zweitwert", "Spannung", "Strom", "Diode", "Durchgang"}, nil)
-	mode.SetSelected("Leistung")
-	dialog.NewCustomConfirm("Lokale Demo", "Starten", "Abbrechen", container.NewVBox(widget.NewLabel("Keine Verbindung zum Messgerät."), mode), func(ok bool) {
+	modeIDs := map[string]string{
+		i18n.T("Power"):             display.DemoPower,
+		i18n.T("Secondary reading"): display.DemoSecondary,
+		i18n.T("Voltage"):           display.DemoVoltage,
+		i18n.T("Current"):           display.DemoCurrent,
+		"Diode":                     display.DemoDiode,
+		i18n.T("Continuity"):        display.DemoContinuity,
+	}
+	mode := widget.NewSelect([]string{i18n.T("Power"), i18n.T("Secondary reading"), i18n.T("Voltage"), i18n.T("Current"), "Diode", i18n.T("Continuity")}, nil)
+	mode.SetSelected(i18n.T("Power"))
+	dialog.NewCustomConfirm(i18n.T("Local demo"), i18n.T("Start"), i18n.T("Cancel"), container.NewVBox(widget.NewLabel(i18n.T("No instrument connection.")), mode), func(ok bool) {
 		if ok {
 			if d.cancelCapture != nil {
 				d.cancelCapture()
 			}
-			d.engine.SetDemoMode(mode.Selected)
+			d.engine.SetDemoMode(modeIDs[mode.Selected])
 			d.engine.Demo()
 			d.active = true
 		}
@@ -393,7 +402,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 10})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 11})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)
