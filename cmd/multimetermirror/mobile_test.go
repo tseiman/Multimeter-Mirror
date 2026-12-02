@@ -137,6 +137,14 @@ func checkLandscapeDashboardAndUnitOverlay(t *testing.T) {
 	if len(window.Canvas().Overlays().List()) != 0 {
 		t.Fatal("selection overlay did not close")
 	}
+	if path := os.Getenv("HMC_CONFIGURED_PREVIEW"); path != "" {
+		snapshot := d.latest
+		snapshot.Meaning = meaning
+		snapshot.Fields = append([]display.Field(nil), snapshot.Fields...)
+		snapshot.Fields[1] = display.SecondField(0.012345, meaning)
+		d.apply(snapshot)
+		save(path)
+	}
 }
 
 func TestEscapeLeavesFullScreen(t *testing.T) {

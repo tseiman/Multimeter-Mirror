@@ -1,5 +1,7 @@
 # Multimeter-Mirror
 
+<img src="docs/images/readout.png" alt="Demo showing voltage, current, and power readings" width="640">
+
 A fast desktop and mobile readout for a multimeter at your workbench. The current implementation
 supports the **Rohde & Schwarz/HAMEG HMC8012** over LAN/SCPI. Other instruments are not implemented yet.
 
