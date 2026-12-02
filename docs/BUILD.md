@@ -41,31 +41,8 @@ The Xcode build script searches for Go in PATH, falling back to `/usr/local/go/b
 When using Homebrew Go, make its installation directory available to Xcode.
 The current deployment target is iOS 15 or newer. The app runs in landscape orientation only.
 
-Since 0.3.6, the project is `MultimeterMirror.xcodeproj`, its scheme and target are
-`MultimeterMirror`, and its display name is “Multimeter Mirror”.
-
-### App identity since 0.3.7
-
-The bundle ID and Fyne app ID are **`de.mdnetwork.ts.multimetermirror`**:
-`de.mdnetwork` is the reversed domain with its hyphen removed, `ts` is the personal namespace,
-and `multimetermirror` identifies the application. Apple also permits hyphens; the selected form
-matches familiar Java package notation. This is an identifier, not a URL or a required DNS lookup.
-
-The previous ID, `local.hmc8012.live`, is no longer used for startup or signing. This change means:
-
-- iOS treats it as a separate installation with a separate data container. Both versions may appear
-  on the device with the same display name.
-- Host/port, range visibility, and other local preferences start fresh under the new Fyne ID.
-  There is no automatic data migration.
-- The old application and its saved files remain available. Export any needed display captures
-  from its Documents folder before deleting it later.
-- Xcode must register the new app ID and create its provisioning profile. Keep the existing team
-  and automatic signing selected under Signing & Capabilities; the local team ID is unchanged.
-- The app-ID change alone does not require a new development certificate or keychain authorization.
-  Xcode can reuse the existing development certificate.
-
-The capture subfolder remains `HMC8012 Screenshots`, as do the existing filename patterns, because
-they identify the currently supported instrument.
+The Xcode project is `MultimeterMirror.xcodeproj`; its scheme and target are `MultimeterMirror`.
+The bundle ID is `de.mdnetwork.ts.multimetermirror`.
 
 ### Device setup
 
@@ -77,10 +54,9 @@ cp iOS/Signing.local.xcconfig.example iOS/Signing.local.xcconfig
 mcedit iOS/Signing.local.xcconfig
 ```
 
-Set `HMC_DEVELOPMENT_TEAM` to the team ID from your Xcode account. The migrated local checkout
-already contains the previously working team ID. `.gitignore` keeps this file local. The shared
-project reads it through `iOS/Signing.xcconfig`; personal team settings do not need to be written
-into `project.pbxproj`.
+Set `HMC_DEVELOPMENT_TEAM` to the team ID from your Xcode account. `.gitignore` keeps this file
+local. The shared project reads it through `iOS/Signing.xcconfig`; personal team settings do not
+need to be written into `project.pbxproj`.
 
 3. Enable automatic signing under the target's Signing & Capabilities settings.
 4. Connect and unlock the iPhone, trust the Mac, and enable Developer Mode on the device.
