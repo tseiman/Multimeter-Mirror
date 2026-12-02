@@ -49,6 +49,17 @@ if metadata_build != build:
 for name, value in values.items():
     if value != version:
         errors.append(name + ": " + value + " != " + version)
+# App identity must agree across preferences, packaging and both Xcode configurations.
+app_id = re.search(r'const appID = "([^"]+)"', mobile.read_text())[1]
+packaged_id = re.search(r'ID = "([^"]+)"', fyne.read_text())[1]
+mac_id = plistlib.loads((root / "Info.plist").read_bytes())["CFBundleIdentifier"]
+ios_id = plistlib.loads((root / "iOS/Info.plist").read_bytes())["CFBundleIdentifier"]
+project_ids = re.findall(r'PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);', (root / "MultimeterMirror.xcodeproj/project.pbxproj").read_text())
+for name, value in [("Fyne ID", packaged_id), ("macOS ID", mac_id)]:
+    if value != app_id:
+        errors.append(name + " differs from appID")
+if ios_id != "$(PRODUCT_BUNDLE_IDENTIFIER)" or len(project_ids) != 2 or any(value.strip('"') != app_id for value in project_ids):
+    errors.append("iOS/Xcode app identity differs from appID")
 if errors:
     sys.exit("\n".join(errors))
-print("Version " + version + " / build " + build + ": consistent")
+print("Version " + version + " / build " + build + ": consistent; app ID: " + app_id)

@@ -23,11 +23,11 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.6"
+const appVersion = "0.3.7"
 const appName = "Multimeter Mirror"
 
-// Keep the installed app identity stable across the display-name change.
-const appID = "local.hmc8012.live"
+// Reverse-domain identity shared by Fyne preferences and Apple bundles.
+const appID = "de.mdnetwork.ts.multimetermirror"
 
 type meterTheme struct{}
 
@@ -393,7 +393,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 9})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 10})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

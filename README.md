@@ -2,15 +2,17 @@
 
 Schnelle Messwertanzeige für ein Multimeter am Arbeitsplatz. Die aktuelle Implementierung
 unterstützt das **Rohde & Schwarz/HAMEG HMC8012** über LAN/SCPI. Andere Multimeter sind noch
-nicht implementiert. Die App heißt **Multimeter Mirror**. Die interne App-ID bleibt
-`local.hmc8012.live`, damit vorhandene Einstellungen und iOS-Provisionierung erhalten bleiben.
-Ein neuer Anzeigename erfordert kein neues Signierzertifikat.
+nicht implementiert. Die App heißt **Multimeter Mirror**. Die App-ID ist seit 0.3.7
+`de.mdnetwork.ts.multimetermirror` (Reverse-DNS-Schreibweise ohne Bindestriche).
+Dies ist eine neue App-Identität: Verbindung und Bereichsanzeige müssen einmal neu eingestellt
+werden; iOS legt einen eigenen Datenbereich an. Xcode erstellt das passende Provisionierungsprofil
+mit dem vorhandenen Entwicklungszertifikat. Details stehen in [docs/BUILD.md](docs/BUILD.md).
 
 Hauptziel ist **iOS im Querformat**, auf gemeinsamer Go/Fyne-Basis mit der Desktop-App.
 
 ## Stand und Plattformen
 
-Aktueller Ausgangsstand: **0.3.6 / Build 9**. Die Versionsdatei ist [`VERSION`](VERSION).
+Aktueller Ausgangsstand: **0.3.7 / Build 10**. Die Versionsdatei ist [`VERSION`](VERSION).
 
 | Plattform | Stand | Build |
 | --- | --- | --- |
@@ -84,7 +86,7 @@ python3 scripts/version.py --check
 Eine neue Version gemeinsam in allen notwendigen Dateien setzen:
 
 ```bash
-python3 scripts/version.py 0.3.7 --build 10
+python3 scripts/version.py 0.3.8 --build 11
 ```
 
 `VERSION`, sichtbare App-Version, Fyne-Metadaten und App-Plists werden zusammen aktualisiert.

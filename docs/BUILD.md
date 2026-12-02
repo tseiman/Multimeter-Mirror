@@ -43,11 +43,33 @@ Bei Homebrew-Go muss dessen Verzeichnis für Xcode erreichbar sein.
 Deployment-Ziel ist momentan iOS 15 oder neuer. Die App startet ausschließlich im Querformat.
 
 Seit 0.3.6 heißt das Projekt `MultimeterMirror.xcodeproj`, das Scheme und Target
-`MultimeterMirror`, die sichtbare App „Multimeter Mirror“. Die Bundle-ID und Fyne-App-ID
-bleiben `local.hmc8012.live`. Damit ist dies weiterhin ein Update derselben App;
-das bestehende Entwicklungszertifikat und Provisionierungsprofil können weiterverwendet werden.
-Die alte App auf dem iPhone zum Aktualisieren nicht vorher löschen.
-Der Screenshot-Unterordner bleibt absichtlich `HMC8012 Screenshots`, ebenso die bisherigen Dateinamen.
+`MultimeterMirror`, die sichtbare App „Multimeter Mirror“.
+
+### App-Identität ab 0.3.7
+
+Bundle-ID und Fyne-App-ID lauten **`de.mdnetwork.ts.multimetermirror`**:
+`de.mdnetwork` ist die umgekehrte, ohne Bindestrich geschriebene Domain,
+`ts` der persönliche Namensraum und `multimetermirror` die Anwendung.
+Apple erlaubt auch Bindestriche; die gewählte Variante passt zusätzlich zur vertrauten
+Java-Paketschreibweise. Es ist eine Kennung, keine URL und keine benötigte DNS-Verbindung.
+
+Die vorherige Kennung `local.hmc8012.live` wird nicht mehr zum Starten oder Signieren verwendet.
+Die neue Kennung bedeutet:
+
+- iOS betrachtet die App als separate Installation und legt einen neuen Datenbereich an.
+  Beide Varianten können mit gleichem sichtbaren Namen nebeneinander liegen.
+- Host/Port, Bereichsanzeige und andere lokale Einstellungen starten unter der neuen
+  Fyne-ID neu; es gibt keine automatische Datenmigration.
+- Die alte App und ihre gespeicherten Dateien bleiben bestehen. Benötigte Gerätebilder
+  aus deren Dokumentordner vor einem späteren Löschen separat sichern.
+- Xcode muss die neue App-ID und das zugehörige Provisionierungsprofil registrieren bzw.
+  erstellen. Unter Signing & Capabilities bleibt das eigene Team und automatisches Signieren
+  ausgewählt. Die lokale Team-ID ist unverändert.
+- Ein neues Entwicklungszertifikat oder eine neue Schlüsselbund-Freigabe ist allein wegen
+  der App-ID-Änderung nicht erforderlich; Xcode kann das vorhandene Zertifikat nutzen.
+
+Der Screenshot-Unterordner bleibt `HMC8012 Screenshots`, ebenso die bisherigen Dateinamen,
+weil sie das unterstützte Messgerät bezeichnen.
 
 1. `MultimeterMirror.xcodeproj` aus **diesem Checkout** öffnen.
 2. Falls noch nicht vorhanden, die lokale Signierkonfiguration anlegen:
@@ -155,4 +177,6 @@ bereits bestandenen Plattformtests.
 - [Fyne: Voraussetzungen je Plattform](https://docs.fyne.io/started/quick/)
 - [Fyne: Desktop-Paketierung](https://docs.fyne.io/started/packaging/)
 - [Fyne: Cross-Compiling](https://docs.fyne.io/started/cross-compiling/)
+- [Apple: Bundle-ID und erlaubte Zeichen](https://developer.apple.com/documentation/BundleResources/Information-Property-List/CFBundleIdentifier)
+- [Apple: App-ID und Provisionierung](https://developer.apple.com/help/account/identifiers/register-an-app-id)
 - [Apple: Entwicklermodus](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/)

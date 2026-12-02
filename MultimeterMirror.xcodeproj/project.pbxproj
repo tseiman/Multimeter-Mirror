@@ -136,7 +136,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				ONLY_ACTIVE_ARCH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = local.hmc8012.live;
+				PRODUCT_BUNDLE_IDENTIFIER = de.mdnetwork.ts.multimetermirror;
 				PRODUCT_NAME = MultimeterMirror;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -160,7 +160,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				ONLY_ACTIVE_ARCH = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = local.hmc8012.live;
+				PRODUCT_BUNDLE_IDENTIFIER = de.mdnetwork.ts.multimetermirror;
 				PRODUCT_NAME = MultimeterMirror;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
