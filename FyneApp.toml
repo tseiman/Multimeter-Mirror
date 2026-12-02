@@ -1,6 +1,6 @@
 [Details]
   Icon = "Icon.png"
-  Name = "HMC8012 Live"
+  Name = "Multimeter Mirror"
   ID = "local.hmc8012.live"
-  Version = "0.3.5"
-  Build = 8
+  Version = "0.3.6"
+  Build = 9

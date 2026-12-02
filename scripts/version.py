@@ -17,7 +17,7 @@ if args.version and (args.check or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", a
 if not args.version and args.build is not None:
     parser.error("--build requires a version")
 
-mobile = root / "cmd/hmcdisplay/mobile.go"
+mobile = root / "cmd/multimetermirror/mobile.go"
 fyne = root / "FyneApp.toml"
 plists = [root / "Info.plist", root / "iOS/Info.plist"]
 if args.version:

@@ -23,7 +23,11 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.5"
+const appVersion = "0.3.6"
+const appName = "Multimeter Mirror"
+
+// Keep the installed app identity stable across the display-name change.
+const appID = "local.hmc8012.live"
 
 type meterTheme struct{}
 
@@ -78,7 +82,7 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 			}
 		})
 	})
-	title := canvas.NewText("HMC8012", color.NRGBA{139, 255, 209, 255})
+	title := canvas.NewText(appName, color.NRGBA{139, 255, 209, 255})
 	title.TextSize = 20
 	title.TextStyle.Bold = true
 	connect := widget.NewButtonWithIcon("", theme.SettingsIcon(), d.deviceMenu)
@@ -195,7 +199,7 @@ func (d *dashboard) captureScreenshot() {
 			}
 			message := path
 			if runtime.GOOS == "ios" {
-				message = "Gespeichert unter Dateien → Auf meinem iPhone/iPad → HMC8012 Live → HMC8012 Screenshots."
+				message = "Gespeichert unter Dateien → Auf meinem iPhone/iPad → Multimeter Mirror → HMC8012 Screenshots."
 			}
 			dialog.ShowInformation("Gerätebild gespeichert", message, d.window)
 		})
@@ -388,11 +392,11 @@ func (d *dashboard) demoMenu() {
 func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
-	log.Print("HMC8012 v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: "local.hmc8012.live", Name: "HMC8012 Live", Version: appVersion, Build: 8})
-	application := app.NewWithID("local.hmc8012.live")
+	log.Print(appName + " v" + appVersion + ": starting UI")
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 9})
+	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
-	window := application.NewWindow("HMC8012 Live · v" + appVersion)
+	window := application.NewWindow(appName + " · v" + appVersion)
 	window.Resize(fyne.NewSize(1000, 430))
 	d := newDashboard(application, window)
 	window.SetContent(d.root)
@@ -412,6 +416,6 @@ func main() {
 	if !*demo {
 		d.startSavedConnection()
 	}
-	log.Print("HMC8012: entering UI event loop")
+	log.Print(appName + ": entering UI event loop")
 	window.ShowAndRun()
 }

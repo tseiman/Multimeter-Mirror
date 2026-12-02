@@ -2,14 +2,15 @@
 
 Schnelle Messwertanzeige für ein Multimeter am Arbeitsplatz. Die aktuelle Implementierung
 unterstützt das **Rohde & Schwarz/HAMEG HMC8012** über LAN/SCPI. Andere Multimeter sind noch
-nicht implementiert. Die App heißt zurzeit weiterhin **HMC8012 Live**, damit App-ID,
-Benutzereinstellungen und iOS-Signierung beim Repository-Umzug erhalten bleiben.
+nicht implementiert. Die App heißt **Multimeter Mirror**. Die interne App-ID bleibt
+`local.hmc8012.live`, damit vorhandene Einstellungen und iOS-Provisionierung erhalten bleiben.
+Ein neuer Anzeigename erfordert kein neues Signierzertifikat.
 
 Hauptziel ist **iOS im Querformat**, auf gemeinsamer Go/Fyne-Basis mit der Desktop-App.
 
 ## Stand und Plattformen
 
-Aktueller Ausgangsstand: **0.3.5 / Build 8**. Die Versionsdatei ist [`VERSION`](VERSION).
+Aktueller Ausgangsstand: **0.3.6 / Build 9**. Die Versionsdatei ist [`VERSION`](VERSION).
 
 | Plattform | Stand | Build |
 | --- | --- | --- |
@@ -38,7 +39,7 @@ Go gemäß `go.mod` und Xcode Command Line Tools vorausgesetzt:
 ```bash
 go test ./...
 python3 scripts/version.py --check
-go run ./cmd/hmcdisplay --demo
+go run ./cmd/multimetermirror --demo
 bash build-mac.sh
 ```
 
@@ -51,10 +52,10 @@ Die Demo öffnet keine Geräteverbindung. Tests und CI verwenden keine Hardware.
 
 | Pfad | Inhalt |
 | --- | --- |
-| `cmd/hmcdisplay/` | Oberfläche und Programmstart |
+| `cmd/multimetermirror/` | Oberfläche und Programmstart |
 | `internal/display/` | Polling, Formatierung, VFD, Bereich und Bildspeicherung |
 | `internal/meter/` | SCPI-Verbindung und Bonjour-Gerätesuche |
-| `HMC8012Live.xcodeproj/` | Gemeinsames Xcode-Projekt für iPhone/iPad |
+| `MultimeterMirror.xcodeproj/` | Gemeinsames Xcode-Projekt für iPhone/iPad |
 | `iOS/` | App-Plist und lokale Signierkonfiguration |
 | `scripts/version.py` | Versionsfelder prüfen oder gemeinsam aktualisieren |
 | `.github/workflows/check.yml` | Offline-Tests sowie macOS- und unsignierter iOS-Build |
@@ -83,7 +84,7 @@ python3 scripts/version.py --check
 Eine neue Version gemeinsam in allen notwendigen Dateien setzen:
 
 ```bash
-python3 scripts/version.py 0.3.6 --build 9
+python3 scripts/version.py 0.3.7 --build 10
 ```
 
 `VERSION`, sichtbare App-Version, Fyne-Metadaten und App-Plists werden zusammen aktualisiert.

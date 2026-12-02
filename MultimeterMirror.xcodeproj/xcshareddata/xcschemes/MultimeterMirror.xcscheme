@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A00000000000000000000002"
-               BuildableName = "HMC8012Live.app"
-               BlueprintName = "HMC8012Live"
-               ReferencedContainer = "container:HMC8012Live.xcodeproj">
+               BuildableName = "MultimeterMirror.app"
+               BlueprintName = "MultimeterMirror"
+               ReferencedContainer = "container:MultimeterMirror.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -44,9 +44,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A00000000000000000000002"
-            BuildableName = "HMC8012Live.app"
-            BlueprintName = "HMC8012Live"
-            ReferencedContainer = "container:HMC8012Live.xcodeproj">
+            BuildableName = "MultimeterMirror.app"
+            BlueprintName = "MultimeterMirror"
+            ReferencedContainer = "container:MultimeterMirror.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>

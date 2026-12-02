@@ -26,10 +26,10 @@ Für iOS zusätzlich die vollständige Xcode-Installation.
 ```bash
 xcode-select --install
 bash build-mac.sh
-open "dist/HMC8012 Live.app"
+open "dist/Multimeter Mirror.app"
 ```
 
-Ergebnis: `dist/HMC8012 Live.app`, nativ für die Architektur des verwendeten Macs.
+Ergebnis: `dist/Multimeter Mirror.app`, nativ für die Architektur des verwendeten Macs.
 Das Skript bündelt Icon und Lizenztexte und erzeugt eine lokale Ad-hoc-Signatur.
 Es erzeugt noch keine universelle Intel/Apple-Silicon-App und keine Developer-ID-Signatur.
 Für eine reguläre Download-Veröffentlichung sind Developer-ID-Signierung und Apple-Notarisierung
@@ -42,7 +42,14 @@ Das Xcode-Buildskript sucht Go im PATH und ersatzweise unter `/usr/local/go/bin/
 Bei Homebrew-Go muss dessen Verzeichnis für Xcode erreichbar sein.
 Deployment-Ziel ist momentan iOS 15 oder neuer. Die App startet ausschließlich im Querformat.
 
-1. `HMC8012Live.xcodeproj` aus **diesem Checkout** öffnen.
+Seit 0.3.6 heißt das Projekt `MultimeterMirror.xcodeproj`, das Scheme und Target
+`MultimeterMirror`, die sichtbare App „Multimeter Mirror“. Die Bundle-ID und Fyne-App-ID
+bleiben `local.hmc8012.live`. Damit ist dies weiterhin ein Update derselben App;
+das bestehende Entwicklungszertifikat und Provisionierungsprofil können weiterverwendet werden.
+Die alte App auf dem iPhone zum Aktualisieren nicht vorher löschen.
+Der Screenshot-Unterordner bleibt absichtlich `HMC8012 Screenshots`, ebenso die bisherigen Dateinamen.
+
+1. `MultimeterMirror.xcodeproj` aus **diesem Checkout** öffnen.
 2. Falls noch nicht vorhanden, die lokale Signierkonfiguration anlegen:
 
 ```bash
@@ -70,8 +77,8 @@ Die Scene-Konfiguration in `iOS/Info.plist` ist für den funktionierenden Fenste
 ### iOS-Binary ohne Signierung prüfen
 
 ```bash
-python3 build_ios.py --output dist/HMC8012Live-ios
-python3 build_ios.py --simulator --output dist/HMC8012Live-simulator
+python3 build_ios.py --output dist/MultimeterMirror-ios
+python3 build_ios.py --simulator --output dist/MultimeterMirror-simulator
 ```
 
 Der erste Befehl erzeugt ein arm64-Geräte-Binary, der zweite ein Binary für den Simulator
@@ -102,13 +109,13 @@ Build direkt ausführen, ohne eine systemweite Richtlinie zu ändern:
 
 ```powershell
 New-Item -ItemType Directory -Force -Path dist
-go build -trimpath -ldflags='-s -w -H=windowsgui' -o dist/Multimeter-Mirror.exe ./cmd/hmcdisplay
+go build -trimpath -ldflags='-s -w -H=windowsgui' -o dist/Multimeter-Mirror.exe ./cmd/multimetermirror
 Copy-Item LICENSE, GO-FONT-LICENSE.txt -Destination dist
 ```
 
 Ergebnis: native `dist/Multimeter-Mirror.exe` mit Lizenztexten. Das Skript erzeugt noch keinen
 Installer, keine Windows-Codesignatur und keine eingebetteten Windows-Iconressourcen.
-Zum Debuggen mit Konsole stattdessen `go run ./cmd/hmcdisplay --demo` verwenden.
+Zum Debuggen mit Konsole stattdessen `go run ./cmd/multimetermirror --demo` verwenden.
 Bonjour-Suche verwendet Multicast im lokalen Netz; die Windows-Firewall kann eine Freigabe erfordern.
 
 ## Linux (native Entwicklung; noch nicht auf Linux getestet)

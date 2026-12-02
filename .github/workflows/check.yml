@@ -26,4 +26,4 @@ jobs:
       - name: Build macOS app with local signature
         run: bash build-mac.sh
       - name: Compile iOS device app without signing
-        run: python3 build_ios.py --output dist/HMC8012Live-ios
+        run: python3 build_ios.py --output dist/MultimeterMirror-ios
