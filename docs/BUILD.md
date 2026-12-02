@@ -149,6 +149,10 @@ mappings, active-function requirements, and timeout behavior.
 
 ## GitHub Actions
 
+This repository uses Git's SHA-256 object format. Checkout requires `actions/checkout` 6.0.3 or
+newer so the runner initializes the repository with the correct object format. A 64-character
+commit ID is expected; do not truncate it or replace the event commit with a moving branch head.
+
 `check.yml` runs on a macOS runner for pushes, pull requests, and manual dispatch. It checks version
 consistency, runs offline and race tests, builds the macOS app, and compiles an unsigned iOS arm64
 binary. It does not access a multimeter or personal Apple signing certificates, and does not publish
