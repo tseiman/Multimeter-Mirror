@@ -32,3 +32,23 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# App builds, local data and Apple signing
+.DS_Store
+dist/
+.cache/
+__pycache__/
+*.pyc
+*.app/
+*.dmg
+*.ipa
+*.xcarchive/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+iOS/Signing.local.xcconfig
+*.p12
+*.pfx
+*.mobileprovision
+*.cer
+.env.*

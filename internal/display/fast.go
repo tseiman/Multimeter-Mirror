@@ -1,0 +1,409 @@
+package display
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"net"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/tseiman/Multimeter-Mirror/internal/meter"
+)
+
+type Snapshot struct {
+	Epoch                               uint64
+	Fields                              []Field
+	Connected, Demo, SecondaryAvailable bool
+	Identity, Status, Error             string
+	Meaning                             SecondaryMeaning
+	Updated                             time.Time
+	Rate                                float64
+	Range                               RangeReading
+}
+type Engine struct {
+	epoch         atomic.Uint64
+	mu            sync.Mutex
+	cancel        context.CancelFunc
+	connection    *meter.Client
+	meaning       SecondaryMeaning
+	demoMode      string
+	update        func(Snapshot)
+	primaryDial   func(context.Context, string) (*meter.Client, error)
+	retryDelay    time.Duration
+	secondaryDial func(context.Context, string) (*meter.Client, error)
+	address       string
+	isDemo        bool
+	showRange     bool
+	capturing     atomic.Bool
+}
+
+func NewEngine(update func(Snapshot)) *Engine {
+	return &Engine{demoMode: "Leistung", update: update, secondaryDial: meter.Dial, primaryDial: meter.Dial, retryDelay: 3 * time.Second}
+}
+func (e *Engine) Stop() {
+	e.epoch.Add(1)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.cancel != nil {
+		e.cancel()
+		e.cancel = nil
+	}
+	if e.connection != nil {
+		_ = e.connection.Close()
+		e.connection = nil
+	}
+	e.meaning = SecondaryMeaning{}
+	e.address = ""
+	e.isDemo = false
+}
+func (e *Engine) SetRangeVisible(value bool) { e.mu.Lock(); e.showRange = value; e.mu.Unlock() }
+func (e *Engine) rangeVisible() bool         { e.mu.Lock(); defer e.mu.Unlock(); return e.showRange }
+func (e *Engine) SetMeaning(value SecondaryMeaning) error {
+	if value.Unit != "" && !value.Valid() {
+		return fmt.Errorf("Bitte eine gültige Einheit auswählen")
+	}
+	e.mu.Lock()
+	e.meaning = value
+	e.mu.Unlock()
+	return nil
+}
+func (e *Engine) Meaning() SecondaryMeaning { e.mu.Lock(); defer e.mu.Unlock(); return e.meaning }
+func (e *Engine) SetDemoMode(value string)  { e.mu.Lock(); e.demoMode = value; e.mu.Unlock() }
+func (e *Engine) Current(s Snapshot) bool   { return s.Epoch == e.epoch.Load() }
+func (e *Engine) resetMeaning(ctx context.Context) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if ctx.Err() == nil && ctx.Value(epochKey{}).(uint64) == e.epoch.Load() {
+		e.meaning = SecondaryMeaning{}
+	}
+}
+
+type epochKey struct{}
+
+func (e *Engine) begin() context.Context {
+	e.Stop()
+	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), epochKey{}, e.epoch.Load()))
+	e.mu.Lock()
+	e.cancel = cancel
+	e.mu.Unlock()
+	return ctx
+}
+func (e *Engine) publish(ctx context.Context, s Snapshot) {
+	if ctx.Err() == nil {
+		s.Epoch = ctx.Value(epochKey{}).(uint64)
+		e.update(s)
+	}
+}
+func pause(ctx context.Context, delay time.Duration) bool {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+type secondCache struct {
+	mu       sync.Mutex
+	value    float64
+	at       time.Time
+	revision uint64
+}
+
+func (s *secondCache) get() (float64, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.value, !s.at.IsZero() && time.Since(s.at) < 1500*time.Millisecond
+}
+func (s *secondCache) invalidate()     { s.mu.Lock(); s.at = time.Time{}; s.revision++; s.mu.Unlock() }
+func (s *secondCache) version() uint64 { s.mu.Lock(); defer s.mu.Unlock(); return s.revision }
+func (s *secondCache) put(value float64, version uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if version == s.revision {
+		s.value = value
+		s.at = time.Now()
+	}
+}
+func (s *secondCache) probe(ctx context.Context, address string, dial func(context.Context, string) (*meter.Client, error)) {
+	var client *meter.Client
+	defer func() {
+		if client != nil {
+			_ = client.Close()
+		}
+	}()
+	for ctx.Err() == nil {
+		version := s.version()
+		var err error
+		if client == nil {
+			dialCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			client, err = dial(dialCtx, address)
+			cancel()
+		}
+		if err == nil {
+			var text string
+			text, err = client.TextTimeout("FETC2?", 700*time.Millisecond)
+			if err == nil {
+				var value float64
+				value, err = meter.Number(text)
+				if err == nil {
+					s.put(value, version)
+				}
+			}
+		}
+		if err != nil {
+			// Discard the whole optional stream on timeout. A late FETC2 reply
+			// can never be mistaken for a primary response on the other socket.
+			if client != nil {
+				_ = client.Close()
+				client = nil
+			}
+			s.invalidate()
+			if !pause(ctx, 3*time.Second) {
+				return
+			}
+		} else if !pause(ctx, 50*time.Millisecond) {
+			return
+		}
+	}
+}
+func (e *Engine) Start(host, port string) {
+	ctx := e.begin()
+	address := net.JoinHostPort(host, port)
+	e.mu.Lock()
+	e.address = address
+	e.mu.Unlock()
+	go e.run(ctx, address)
+}
+func (e *Engine) run(ctx context.Context, address string) {
+	snap := Snapshot{Status: "Verbinde …"}
+	failures := 0
+	for ctx.Err() == nil {
+		snap.Connected = false
+		snap.Fields = nil
+		snap.SecondaryAvailable = false
+		snap.Status = "Verbinde …"
+		e.publish(ctx, snap)
+		client, err := e.primaryDial(ctx, address)
+		if err == nil {
+			e.mu.Lock()
+			if ctx.Err() != nil {
+				e.mu.Unlock()
+				_ = client.Close()
+				return
+			}
+			e.connection = client
+			e.mu.Unlock()
+			err = e.session(ctx, address, client, &snap)
+			_ = client.Close()
+			e.mu.Lock()
+			if e.connection == client {
+				e.connection = nil
+			}
+			e.mu.Unlock()
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		snap.Connected = false
+		snap.Fields = nil
+		snap.SecondaryAvailable = false
+		if !snap.Updated.IsZero() {
+			failures = 0
+			snap.Updated = time.Time{}
+		}
+		failures++
+		snap.Status = "Getrennt · erneuter Versuch"
+		if failures >= 3 {
+			snap.Status = "Getrennt · bitte in Einstellungen verbinden"
+		}
+		if err != nil {
+			snap.Error = err.Error()
+		}
+		e.publish(ctx, snap)
+		if failures >= 3 {
+			return
+		}
+		if !pause(ctx, e.retryDelay) {
+			return
+		}
+	}
+}
+func read(c *meter.Client, q string) (float64, error) {
+	text, err := c.TextTimeout(q, 2*time.Second)
+	if err != nil {
+		return 0, err
+	}
+	return meter.Number(text)
+}
+func (e *Engine) session(parent context.Context, address string, c *meter.Client, snap *Snapshot) error {
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	identity, err := c.TextTimeout("*IDN?", 2*time.Second)
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(identity, "HMC8012") {
+		return fmt.Errorf("Kein HMC8012 an dieser Adresse")
+	}
+	snap.Identity = identity
+	snap.Connected = true
+	snap.Error = ""
+	snap.Status = "Live"
+	e.resetMeaning(ctx)
+	var secondary secondCache
+	var stopSecondary context.CancelFunc
+	defer func() {
+		if stopSecondary != nil {
+			stopSecondary()
+		}
+	}()
+	var state meter.State
+	var nextMetadata time.Time
+	var nextRange time.Time
+	rateStart := time.Now()
+	samples := 0
+	for ctx.Err() == nil {
+		started := time.Now()
+		if time.Now().After(nextMetadata) {
+			fresh, err := meter.FetchStatus(c)
+			if err != nil {
+				return err
+			}
+			if state.Function != "" && (fresh.Function != state.Function || fresh.Calculation != state.Calculation || fresh.CalculationOn != state.CalculationOn) {
+				e.resetMeaning(ctx)
+				secondary.invalidate()
+			}
+			if fresh.Function == state.Function {
+				fresh.Range = state.Range
+			} else {
+				nextRange = time.Time{}
+			}
+			if fresh.FrequencySecondary {
+				if stopSecondary != nil {
+					stopSecondary()
+					stopSecondary = nil
+					secondary.invalidate()
+				}
+			} else if stopSecondary == nil {
+				var secondaryCtx context.Context
+				secondaryCtx, stopSecondary = context.WithCancel(ctx)
+				go secondary.probe(secondaryCtx, address, e.secondaryDial)
+			}
+			state = fresh
+			nextMetadata = time.Now().Add(2 * time.Second)
+		}
+		if e.rangeVisible() && time.Now().After(nextRange) {
+			switch state.Function {
+			case "VOLT", "VOLT:AC", "CURR", "CURR:AC", "RES", "FRES", "CAP":
+				upper, err := read(c, "SENS:"+state.Function+":RANG?")
+				if err != nil {
+					return err
+				}
+				state.Range = upper
+			}
+			nextRange = time.Now().Add(500 * time.Millisecond)
+		}
+		value, err := read(c, "FETC?")
+		if err != nil {
+			return err
+		}
+		fields := []Field{MainField(value, state)}
+		second, available := secondary.get()
+		if state.FrequencySecondary {
+			second, err = read(c, "FETC2?")
+			if err != nil {
+				return err
+			}
+			available = true
+		}
+		meaning := e.Meaning()
+		if available {
+			fields = append(fields, SecondField(second, meaning))
+		}
+		if state.Power() {
+			power, err := read(c, "CALC:POW?")
+			if err != nil {
+				return err
+			}
+			if power != -1 {
+				fields = append(fields, PowerField(power))
+			} else {
+				nextMetadata = time.Time{}
+			}
+		}
+		samples++
+		if elapsed := time.Since(rateStart); elapsed >= time.Second {
+			snap.Rate = float64(samples) / elapsed.Seconds()
+			samples = 0
+			rateStart = time.Now()
+		}
+		snap.Fields = fields
+		snap.SecondaryAvailable = available
+		snap.Meaning = meaning
+		snap.Updated = time.Now()
+		snap.Range = RangeReading{}
+		if e.rangeVisible() {
+			snap.Range = MakeRange(value, state)
+		}
+		e.publish(ctx, *snap)
+		if !pause(ctx, max(5*time.Millisecond, 50*time.Millisecond-time.Since(started))) {
+			return nil
+		}
+	}
+	return nil
+}
+func (e *Engine) Demo() {
+	ctx := e.begin()
+	e.mu.Lock()
+	e.isDemo = true
+	e.mu.Unlock()
+	go func() {
+		began := time.Now()
+		for ctx.Err() == nil {
+			e.mu.Lock()
+			mode := e.demoMode
+			e.mu.Unlock()
+			seconds := time.Since(began).Seconds()
+			voltage := 6 + 0.002*math.Sin(seconds*1.1)
+			current := 0.012 + 0.0005*math.Sin(seconds*0.8)
+			state := meter.State{Function: "VOLT", Range: 40}
+			value := voltage
+			if mode == "Strom" {
+				state.Function = "CURR"
+				state.Range = 0.02
+				value = current
+			}
+			if mode == "Diode" {
+				state.Function = "DIOD"
+				value = 0.612 + 0.001*math.Sin(seconds)
+			}
+			if mode == "Durchgang" {
+				state.Function = "CONT"
+				value = 0.18 + 0.01*math.Sin(seconds)
+			}
+			fields := []Field{MainField(value, state)}
+			meaning := e.Meaning()
+			available := mode == "Leistung" || mode == "Zweitwert"
+			if available {
+				fields = append(fields, SecondField(current, meaning))
+			}
+			if mode == "Leistung" {
+				fields = append(fields, PowerField(voltage*current))
+			}
+			rangeReading := RangeReading{}
+			if e.rangeVisible() {
+				rangeReading = MakeRange(value, state)
+			}
+			e.publish(ctx, Snapshot{Fields: fields, Connected: true, Demo: true, SecondaryAvailable: available, Meaning: meaning, Identity: "Lokale Demo · keine Geräteverbindung", Status: "DEMO", Updated: time.Now(), Rate: 20, Range: rangeReading})
+			if !pause(ctx, 50*time.Millisecond) {
+				return
+			}
+		}
+	}()
+}

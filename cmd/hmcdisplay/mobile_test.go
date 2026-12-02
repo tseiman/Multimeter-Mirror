@@ -1,0 +1,164 @@
+package main
+
+import (
+	"image/png"
+	"os"
+	"testing"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
+	"github.com/tseiman/Multimeter-Mirror/internal/display"
+	"github.com/tseiman/Multimeter-Mirror/internal/meter"
+)
+
+func TestLandscapeDashboardAndUnitOverlay(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	application.Settings().SetTheme(meterTheme{})
+	window := test.NewWindow(nil)
+	defer window.Close()
+	d := newDashboard(application, window)
+	window.SetContent(d.root)
+	window.Resize(fyne.NewSize(844, 390))
+	window.SetPadded(false)
+	d.apply(display.Snapshot{Connected: true, Demo: true, SecondaryAvailable: true, Status: "DEMO", Range: display.MakeRange(6.0023, meter.State{Function: "VOLT", Range: 40}), Fields: []display.Field{
+		display.MainField(6.0023, meter.State{Function: "VOLT"}),
+		display.SecondField(0.012345, display.SecondaryMeaning{}),
+		display.PowerField(6.0023 * 0.012345),
+	}})
+	d.setRangeVisible(true)
+	if !d.rangeBar.Visible() {
+		t.Fatal("range bar did not toggle on")
+	}
+	if d.rangeBar.Position().Y < d.rows[0].Position().Y+d.rows[0].Size().Height || d.rangeBar.Position().Y+d.rangeBar.Size().Height > d.rows[1].Position().Y {
+		t.Fatal("range bar not between main and second value")
+	}
+	if !application.Preferences().Bool("showRange") {
+		t.Fatal("range preference not saved")
+	}
+	if !d.captureButton.Disabled() {
+		t.Fatal("demo must not allow a fake instrument screenshot")
+	}
+	for _, row := range d.rows {
+		if !row.Visible() {
+			t.Fatal("a measurement row is hidden")
+		}
+		if row.Size().Height < 60 {
+			t.Fatalf("row too small: %v", row.Size())
+		}
+	}
+	save := func(path string) {
+		if path == "" {
+			return
+		}
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, window.Canvas().Capture()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(os.Getenv("HMC_PREVIEW"))
+	test.Tap(d.rows[1])
+	if len(window.Canvas().Overlays().List()) == 0 {
+		t.Fatal("tapping second value did not open the unit overlay")
+	}
+	save(os.Getenv("HMC_UNIT_PREVIEW"))
+	if d.engine.Meaning().Valid() {
+		t.Fatal("opening a menu guessed a unit")
+	}
+	var unitA, saveButton *widget.Button
+	var prefix, signal *widget.Select
+	visited := map[fyne.CanvasObject]bool{}
+	var walk func(fyne.CanvasObject)
+	walk = func(object fyne.CanvasObject) {
+		if object == nil || visited[object] {
+			return
+		}
+		visited[object] = true
+		switch value := object.(type) {
+		case *widget.Button:
+			if value.Text == "A" {
+				unitA = value
+			}
+			if value.Text == "Übernehmen" {
+				saveButton = value
+			}
+		case *widget.Select:
+			for _, option := range value.Options {
+				if option == "keiner" {
+					prefix = value
+				}
+				if option == "AC+DC" {
+					signal = value
+				}
+			}
+		}
+		if c, ok := object.(*fyne.Container); ok {
+			for _, child := range c.Objects {
+				walk(child)
+			}
+		}
+		if w, ok := object.(fyne.Widget); ok {
+			for _, child := range test.WidgetRenderer(w).Objects() {
+				walk(child)
+			}
+		}
+	}
+	for _, overlay := range window.Canvas().Overlays().List() {
+		walk(overlay)
+	}
+	if unitA == nil || saveButton == nil || prefix == nil || signal == nil {
+		t.Fatal("unit dialog controls missing")
+	}
+	if !saveButton.Disabled() {
+		t.Fatal("unit confirmation enabled without explicit choice")
+	}
+	test.Tap(unitA)
+	prefix.SetSelected("m")
+	signal.SetSelected("DC")
+	test.Tap(saveButton)
+	meaning := d.engine.Meaning()
+	if meaning.Unit != "A" || meaning.Prefix != "m" || meaning.Signal != "DC" {
+		t.Fatalf("manual choice lost: %+v", meaning)
+	}
+	if len(window.Canvas().Overlays().List()) != 0 {
+		t.Fatal("selection overlay did not close")
+	}
+}
+
+func TestEscapeLeavesFullScreen(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	window := test.NewWindow(nil)
+	defer window.Close()
+	d := newDashboard(application, window)
+	window.SetContent(d.root)
+	window.SetFullScreen(true)
+	window.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if window.FullScreen() {
+		t.Fatal("Escape did not leave full screen")
+	}
+	window.Canvas().OnTypedKey()(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if window.FullScreen() {
+		t.Fatal("Escape entered full screen")
+	}
+}
+
+func TestDisconnectedVersionAndStoredRange(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	application.Preferences().SetBool("showRange", true)
+	window := test.NewWindow(nil)
+	defer window.Close()
+	d := newDashboard(application, window)
+	if !d.rangeBar.Visible() {
+		t.Fatal("stored range preference lost")
+	}
+	if d.footer.Text != "Nur Anzeige · keine Geräteeinstellungen · v"+appVersion {
+		t.Fatal(d.footer.Text)
+	}
+}

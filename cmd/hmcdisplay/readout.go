@@ -1,0 +1,229 @@
+package main
+
+import (
+	"image"
+	"image/color"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/widget"
+	"github.com/tseiman/Multimeter-Mirror/internal/display"
+)
+
+var inks = []color.NRGBA{{139, 255, 209, 255}, {255, 210, 119, 255}, {121, 205, 255, 255}}
+
+type readout struct {
+	widget.BaseWidget
+	field    display.Field
+	openUnit func()
+}
+
+func newReadout(role display.Role, open func()) *readout {
+	r := &readout{field: display.Field{Role: role, Label: "—", Number: "—"}, openUnit: open}
+	r.ExtendBaseWidget(r)
+	return r
+}
+func (r *readout) Set(field display.Field) {
+	if field == r.field {
+		return
+	}
+	r.field = field
+	r.Refresh()
+}
+func (r *readout) Tapped(event *fyne.PointEvent) {
+	if r.field.Role == display.Secondary && r.openUnit != nil {
+		r.openUnit()
+	}
+}
+func (r *readout) CreateRenderer() fyne.WidgetRenderer {
+	bg := canvas.NewRectangle(color.NRGBA{10, 23, 27, 255})
+	bg.CornerRadius = 12
+	label := canvas.NewText("", color.NRGBA{154, 176, 184, 255})
+	label.TextSize = 13
+	matrix := canvas.NewRaster(func(w, h int) image.Image { return display.DrawVFD("0", inks[0], w, h) })
+	unit := newUnitChip(r.openUnit)
+	renderer := &readoutRenderer{row: r, bg: bg, label: label, matrix: matrix, unit: unit}
+	return renderer
+}
+
+type readoutRenderer struct {
+	row    *readout
+	bg     *canvas.Rectangle
+	label  *canvas.Text
+	matrix *canvas.Raster
+	unit   *unitChip
+	last   string
+}
+
+func (r *readoutRenderer) Layout(size fyne.Size) {
+	r.bg.Resize(size)
+	labelWidth := float32(108)
+	if size.Width < 600 {
+		labelWidth = 86
+	}
+	unitWidth := float32(124)
+	if size.Width < 600 {
+		unitWidth = 94
+	}
+	r.label.TextSize = 13
+	if size.Height < 75 {
+		r.label.TextSize = 11
+	}
+	if r.label.MinSize().Width > labelWidth-22 {
+		r.label.TextSize *= (labelWidth - 22) / r.label.MinSize().Width
+	}
+	r.label.Move(fyne.NewPos(15, (size.Height-r.label.MinSize().Height)/2))
+	r.label.Resize(fyne.NewSize(labelWidth-22, r.label.MinSize().Height))
+	r.unit.Move(fyne.NewPos(size.Width-unitWidth-12, 7))
+	r.unit.Resize(fyne.NewSize(unitWidth, size.Height-14))
+	r.matrix.Move(fyne.NewPos(labelWidth, 5))
+	r.matrix.Resize(fyne.NewSize(max(1, size.Width-labelWidth-unitWidth-24), max(1, size.Height-10)))
+}
+func (r *readoutRenderer) MinSize() fyne.Size { return fyne.NewSize(440, 66) }
+func (r *readoutRenderer) Refresh() {
+	field := r.row.field
+	r.label.Text = field.Label
+	r.label.Refresh()
+	if field.Number != r.last {
+		text := field.Number
+		ink := inks[int(field.Role)%len(inks)]
+		r.matrix.Generator = func(w, h int) image.Image { return display.DrawVFD(text, ink, w, h) }
+		r.last = text
+		r.matrix.Refresh()
+	}
+	r.unit.Set(field.Unit, field.Role == display.Secondary, field.Unknown)
+	r.Layout(r.row.Size())
+}
+func (r *readoutRenderer) Objects() []fyne.CanvasObject {
+	return []fyne.CanvasObject{r.bg, r.label, r.matrix, r.unit}
+}
+func (r *readoutRenderer) Destroy() {}
+
+type unitChip struct {
+	widget.BaseWidget
+	text                       string
+	editable, unknown, focused bool
+	tap                        func()
+}
+
+func newUnitChip(tap func()) *unitChip { u := &unitChip{tap: tap}; u.ExtendBaseWidget(u); return u }
+func (u *unitChip) Set(text string, editable, unknown bool) {
+	if u.text == text && u.editable == editable && u.unknown == unknown {
+		return
+	}
+	u.text = text
+	u.editable = editable
+	u.unknown = unknown
+	u.Refresh()
+}
+func (u *unitChip) Tapped(*fyne.PointEvent) {
+	if u.editable && u.tap != nil {
+		u.tap()
+	}
+}
+func (u *unitChip) FocusGained() { u.focused = true; u.Refresh() }
+func (u *unitChip) FocusLost()   { u.focused = false; u.Refresh() }
+func (u *unitChip) TypedRune(r rune) {
+	if r == ' ' {
+		u.Tapped(nil)
+	}
+}
+func (u *unitChip) TypedKey(key *fyne.KeyEvent) {
+	if key.Name == fyne.KeyReturn || key.Name == fyne.KeyEnter {
+		u.Tapped(nil)
+	}
+}
+func (u *unitChip) CreateRenderer() fyne.WidgetRenderer {
+	bg := canvas.NewRectangle(color.Transparent)
+	bg.CornerRadius = 12
+	text := canvas.NewText("", color.NRGBA{191, 215, 220, 255})
+	text.Alignment = fyne.TextAlignCenter
+	return &unitRenderer{chip: u, bg: bg, text: text}
+}
+
+type unitRenderer struct {
+	chip *unitChip
+	bg   *canvas.Rectangle
+	text *canvas.Text
+}
+
+func (r *unitRenderer) Layout(size fyne.Size) {
+	r.bg.Resize(size)
+	r.text.TextSize = 26
+	if r.chip.unknown {
+		r.text.TextSize = 36
+	}
+	if r.text.MinSize().Width > size.Width-8 {
+		r.text.TextSize *= (size.Width - 8) / r.text.MinSize().Width
+	}
+	r.text.Resize(fyne.NewSize(size.Width, r.text.MinSize().Height))
+	r.text.Move(fyne.NewPos(0, (size.Height-r.text.MinSize().Height)/2))
+}
+func (r *unitRenderer) MinSize() fyne.Size { return fyne.NewSize(72, 48) }
+func (r *unitRenderer) Refresh() {
+	r.text.Text = r.chip.text
+	r.bg.FillColor = color.Transparent
+	r.text.Color = color.NRGBA{187, 213, 218, 255}
+	if r.chip.editable {
+		r.bg.FillColor = color.NRGBA{26, 40, 44, 255}
+	}
+	if r.chip.unknown {
+		r.bg.FillColor = color.NRGBA{58, 44, 21, 255}
+		r.text.Color = color.NRGBA{255, 210, 119, 255}
+	}
+	if r.chip.focused {
+		r.bg.StrokeWidth = 1
+		r.bg.StrokeColor = color.NRGBA{255, 210, 119, 255}
+	} else {
+		r.bg.StrokeWidth = 0
+	}
+	r.Layout(r.chip.Size())
+	r.bg.Refresh()
+	r.text.Refresh()
+}
+func (r *unitRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.text} }
+func (r *unitRenderer) Destroy()                     {}
+
+type rowsLayout struct{}
+
+func (rowsLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	height := float32(0)
+	for _, o := range objects {
+		if o.Visible() {
+			height += o.MinSize().Height + 8
+		}
+	}
+	return fyne.NewSize(440, max(0, height-8))
+}
+func (rowsLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	count, rows := 0, 0
+	fixed := float32(0)
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
+		}
+		count++
+		if _, ok := o.(*rangeBar); ok {
+			fixed += o.MinSize().Height
+		} else {
+			rows++
+		}
+	}
+	if rows == 0 {
+		return
+	}
+	height := (size.Height - fixed - float32(max(0, count-1))*8) / float32(rows)
+	y := float32(0)
+	for _, o := range objects {
+		if !o.Visible() {
+			continue
+		}
+		h := height
+		if _, ok := o.(*rangeBar); ok {
+			h = o.MinSize().Height
+		}
+		o.Move(fyne.NewPos(0, y))
+		o.Resize(fyne.NewSize(size.Width, h))
+		y += h + 8
+	}
+}

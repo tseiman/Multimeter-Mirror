@@ -1,0 +1,29 @@
+name: Check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  macos-and-ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Check version metadata
+        run: python3 scripts/version.py --check
+      - name: Test without a device
+        run: go test ./...
+      - name: Check concurrency
+        run: go test -race ./internal/...
+      - name: Build macOS app with local signature
+        run: bash build-mac.sh
+      - name: Compile iOS device app without signing
+        run: python3 build_ios.py --output dist/HMC8012Live-ios
