@@ -195,12 +195,12 @@ func TestManualLayoutSettingsAndPersistence(t *testing.T) {
 			window.SetContent(d.root)
 			d.deviceMenu()
 			s := d.settings
-			if !s.source.Disabled() {
+			if !s.source.Disabled() || !s.tabs.Items[1].Disabled() {
 				t.Fatal("MEAS enabled in Auto")
 			}
 			s.layout.SetSelected("Man 3")
 			s.source.SetSelected(display.MeasStatistics.Label())
-			if s.source.Disabled() || d.engine.DisplayConfig().Mode != display.LayoutAuto {
+			if s.source.Disabled() || s.tabs.Items[1].Disabled() || d.engine.DisplayConfig().Mode != display.LayoutAuto {
 				t.Fatal("draft applied before OK")
 			}
 			test.Tap(s.ok)

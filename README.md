@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.17 / Build 20**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.18 / Build 21**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.18 --build 21
+python3 scripts/version.py 0.3.19 --build 22
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -126,6 +126,6 @@ Settings includes **Disconnect when app enters background**, disabled by default
 
 ## Settings
 
-The settings overlay fills the app and has separate Display, MEAS, Connection, and Demo sections. MEAS parameters are edited directly in the MEAS section. **OK** applies and saves the draft; **Cancel** (or Escape) discards it. **Reset** loads default values into the draft and requires OK to apply them.
+The settings overlay fills the app and has separate Display, MEAS, Connection, and Demo sections. The MEAS tab is enabled only for Man 3; its parameters are edited directly in that section. **OK** applies and saves the draft; **Cancel** (or Escape) discards it. **Reset** loads default values into the draft and requires OK to apply them.
 
 Connect and Disconnect are immediate actions in the Connection section and leave settings open. They do not save an edited address; OK saves it for the next launch. Cancel does not undo an explicit connection action. Demo starts immediately too. Statistics reset and CSV start/stop requests are performed on OK.

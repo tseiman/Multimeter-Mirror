@@ -119,6 +119,7 @@ func (d *dashboard) deviceMenu() {
 		container.NewTabItemWithIcon("Demo", theme.MediaPlayIcon(), s.demoSection()),
 	)
 	s.tabs.SetTabLocation(container.TabLocationTop)
+	s.updateMeasEnabled()
 	s.ok = widget.NewButton("OK", s.apply)
 	s.ok.Importance = widget.HighImportance
 	s.cancel = widget.NewButton(i18n.T("Cancel"), s.close)
@@ -141,6 +142,16 @@ func (s *settingsPanel) refreshParameters() {
 }
 func (s *settingsPanel) updateMeasEnabled() {
 	active := s.config.Mode == display.LayoutThree
+	if s.tabs != nil {
+		if active {
+			s.tabs.EnableIndex(1)
+		} else {
+			if s.tabs.SelectedIndex() == 1 {
+				s.tabs.SelectIndex(0)
+			}
+			s.tabs.DisableIndex(1)
+		}
+	}
 	if active {
 		s.source.Enable()
 		s.parameters.Show()
