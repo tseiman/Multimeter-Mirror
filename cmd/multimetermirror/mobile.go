@@ -26,7 +26,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.12"
+const appVersion = "0.3.13"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -445,7 +445,16 @@ func (d *dashboard) deviceMenu() {
 	layoutHint := widget.NewLabel(i18n.T("Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app."))
 	layoutHint.Wrapping = fyne.TextWrapWord
 	demoButton := widget.NewButton("Demo", func() { popup.Hide(); d.demoMenu() })
-	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(container.NewVBox(readoutForm, measSettings, layoutHint, rangeCheck, form, search, choices, info, demoButton)), d.window)
+	settingsContent := container.NewVBox(readoutForm, measSettings, layoutHint, rangeCheck)
+	if runtime.GOOS == "ios" {
+		settingsContent.Add(d.backgroundDisconnectSetting())
+	}
+	settingsContent.Add(form)
+	settingsContent.Add(search)
+	settingsContent.Add(choices)
+	settingsContent.Add(info)
+	settingsContent.Add(demoButton)
+	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(settingsContent), d.window)
 	disconnect := widget.NewButton(i18n.T("Disconnect"), func() { d.stop(); popup.Hide() })
 	closeButton := widget.NewButton(i18n.T("Close"), func() { popup.Hide() })
 	popup.SetButtons([]fyne.CanvasObject{disconnect, closeButton, connect})
@@ -483,7 +492,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 15})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 16})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)
@@ -497,7 +506,12 @@ func main() {
 	defer d.shutdown()
 	if runtime.GOOS == "ios" || runtime.GOOS == "android" {
 		var background atomic.Bool
-		application.Lifecycle().SetOnExitedForeground(func() { background.Store(true); d.shutdown() })
+		application.Lifecycle().SetOnExitedForeground(func() {
+			if runtime.GOOS != "ios" || d.app.Preferences().BoolWithFallback("disconnectInBackground", false) {
+				background.Store(true)
+				d.shutdown()
+			}
+		})
 		application.Lifecycle().SetOnEnteredForeground(func() {
 			if background.Swap(false) {
 				fyne.Do(func() {
@@ -521,4 +535,13 @@ func main() {
 	}
 	log.Print(appName + ": entering UI event loop")
 	window.ShowAndRun()
+}
+
+// Disabling this preference keeps sockets open; iOS still controls execution time.
+func (d *dashboard) backgroundDisconnectSetting() fyne.CanvasObject {
+	check := widget.NewCheck(i18n.T("Disconnect when app enters background"), func(value bool) { d.app.Preferences().SetBool("disconnectInBackground", value) })
+	check.SetChecked(d.app.Preferences().BoolWithFallback("disconnectInBackground", false))
+	hint := widget.NewLabel(i18n.T("When disabled, the connection stays open. iOS may still suspend updates in the background. Keeping it active can use more battery."))
+	hint.Wrapping = fyne.TextWrapWord
+	return container.NewVBox(check, hint)
 }

@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.12 / Build 15**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.13 / Build 16**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Use this Git checkout and its Xcode project for development.
 - Explicit secondary-unit selection through `?`; the label changes from unknown to the selected
   measurement, such as frequency or current.
 - Connect to the saved instrument at startup; stop after three failures and wait for manual interaction.
-- Close primary and secondary SCPI sockets when quitting. On mobile, disconnect in the background and reconnect on return if previously active.
+- Close primary and secondary SCPI sockets when quitting. On iOS, optionally disconnect in the background and reconnect on return if previously active.
 - Save the original instrument display locally as a PNG on request.
 - Strictly read-only SCPI allowlist: no measurement-mode changes or persistent configuration writes.
 
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.13 --build 16
+python3 scripts/version.py 0.3.14 --build 17
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -119,3 +119,7 @@ Use `mcedit` for manual text editing.
 **MIT**, see [LICENSE](LICENSE).
 The Go font is covered by [GO-FONT-LICENSE.txt](GO-FONT-LICENSE.txt).
 Dependencies and pinned module versions are listed in `go.mod` and `go.sum`.
+
+## iOS background connection
+
+Settings includes **Disconnect when app enters background**, disabled by default. Enable it to close the SCPI connection when switching apps; otherwise the app leaves the connection open. The preference is saved; returning to the foreground does not deliberately reconnect an untouched connection. iOS can still suspend execution, so uninterrupted background polling is not guaranteed. Quitting the application continues to close all connections regardless of this preference.

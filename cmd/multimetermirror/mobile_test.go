@@ -368,3 +368,28 @@ func TestMeasParametersAreEditableAndPersisted(t *testing.T) {
 		})
 	}
 }
+
+func TestBackgroundDisconnectDefaultsOffAndPersists(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	window := test.NewWindow(nil)
+	defer window.Close()
+	d := newDashboard(application, window)
+	panel := d.backgroundDisconnectSetting().(*fyne.Container)
+	check := panel.Objects[0].(*widget.Check)
+	if check.Checked {
+		t.Fatal("background disconnect must default off on iOS")
+	}
+	test.Tap(check)
+	if !application.Preferences().Bool("disconnectInBackground") {
+		t.Fatal("enabled preference not saved")
+	}
+	reopened := d.backgroundDisconnectSetting().(*fyne.Container).Objects[0].(*widget.Check)
+	if !reopened.Checked {
+		t.Fatal("saved preference not restored")
+	}
+	test.Tap(reopened)
+	if application.Preferences().Bool("disconnectInBackground") {
+		t.Fatal("disabled preference not saved")
+	}
+}

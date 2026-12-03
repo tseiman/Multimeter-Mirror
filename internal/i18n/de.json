@@ -117,5 +117,7 @@
   "rows": "Zeilen",
   "Invalid: %d": "Ungültig: %d",
   "Measurement changed; start a new log.": "Messfunktion geändert; neue Aufzeichnung starten.",
-  "Select Man 3 and Logging first.": "Zuerst Man 3 und Aufzeichnung auswählen."
+  "Select Man 3 and Logging first.": "Zuerst Man 3 und Aufzeichnung auswählen.",
+  "Disconnect when app enters background": "Beim Wechsel in den Hintergrund trennen",
+  "When disabled, the connection stays open. iOS may still suspend updates in the background. Keeping it active can use more battery.": "Wenn deaktiviert, bleibt die Verbindung offen. iOS kann Aktualisierungen im Hintergrund trotzdem anhalten. Eine aktive Verbindung kann mehr Akku benötigen."
 }
