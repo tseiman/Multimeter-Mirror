@@ -23,7 +23,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 )
 
-const appVersion = "0.3.22"
+const appVersion = "0.3.23"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -343,7 +343,8 @@ func (d *dashboard) unitMenu() {
 	cancel := widget.NewButton(i18n.T("Cancel"), func() { popup.Hide() })
 	clear := widget.NewButton(i18n.T("Reset to ?"), func() { _ = d.engine.SetMeaning(display.SecondaryMeaning{}); popup.Hide() })
 	popup.SetButtons([]fyne.CanvasObject{clear, cancel, save})
-	popup.Resize(fyne.NewSize(min(650, d.window.Canvas().Size().Width-32), min(310, d.window.Canvas().Size().Height-24)))
+	_, safeSize := d.window.Canvas().InteractiveArea()
+	popup.Resize(fyne.NewSize(min(650, safeSize.Width-24), min(310, safeSize.Height-24)))
 	popup.Show()
 }
 
@@ -351,7 +352,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 25})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 26})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

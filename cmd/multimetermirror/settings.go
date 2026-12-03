@@ -33,7 +33,7 @@ type settingsPanel struct {
 	parameters                                      *fyne.Container
 	readParameters                                  func() (display.MeasOptions, error)
 	logAction                                       *widget.Select
-	logForm                                         *widget.Form
+	logForm                                         *fyne.Container
 	ok, cancel, reset, connect, disconnect          *widget.Button
 	closed                                          bool
 }
@@ -55,6 +55,7 @@ func (d *dashboard) deviceMenu() {
 	s.port = widget.NewEntry()
 	s.port.SetText(d.app.Preferences().StringWithFallback("port", "5025"))
 	s.info = settingsHint("")
+	s.info.Wrapping = fyne.TextWrapBreak
 	s.info.SetText(d.latest.Status + "\n" + d.latest.Identity)
 	s.rangeCheck = newSettingsToggle(i18n.T("Show range bar below the primary reading"))
 	s.rangeCheck.SetChecked(d.rangeBar.Visible())
@@ -66,7 +67,7 @@ func (d *dashboard) deviceMenu() {
 	s.resetStats = newSettingsToggle(i18n.T("Reset app statistics when pressing OK"))
 	s.logAction = widget.NewSelect([]string{i18n.T("No change"), i18n.T("Start local CSV log"), i18n.T("Stop local CSV log")}, nil)
 	s.logAction.SetSelected(i18n.T("No change"))
-	s.logForm = widget.NewForm(widget.NewFormItem(i18n.T("CSV recording on OK"), s.logAction))
+	s.logForm = newSettingsForm(widget.NewFormItem(i18n.T("CSV recording on OK"), s.logAction))
 	s.source = widget.NewSelect(nil, nil)
 	for _, source := range display.MeasSources {
 		s.source.Options = append(s.source.Options, source.Label())
@@ -99,13 +100,13 @@ func (d *dashboard) deviceMenu() {
 	}
 	s.refreshParameters()
 	displaySection := container.NewVScroll(container.NewVBox(
-		widget.NewForm(widget.NewFormItem(i18n.T("Readout layout"), s.layout)),
+		newSettingsForm(widget.NewFormItem(i18n.T("Readout layout"), s.layout)),
 		s.rangeCheck, s.rangeFormat,
 		settingsHint("Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app."),
 	))
 	measSection := container.NewVScroll(container.NewVBox(
 		settingsHint("Select Man 3 in Display to enable MEAS. Parameters are applied with OK."),
-		widget.NewForm(widget.NewFormItem(i18n.T("MEAS source"), s.source)), s.parameters, s.resetStats,
+		newSettingsForm(widget.NewFormItem(i18n.T("MEAS source"), s.source)), s.parameters, s.resetStats,
 		s.logForm,
 	))
 	connectionContent := s.connectionSection()
@@ -120,6 +121,8 @@ func (d *dashboard) deviceMenu() {
 		container.NewTabItemWithIcon(i18n.T("Connection"), theme.ComputerIcon(), container.NewVScroll(connectionContent)),
 		container.NewTabItemWithIcon("Demo", theme.MediaPlayIcon(), s.demoSection()),
 	)
+	tabSurface := container.NewThemeOverride(s.tabs, d.app.Settings().Theme())
+	tabSurface.SetDeviceIsMobile(false)
 	s.tabs.SetTabLocation(container.TabLocationTop)
 	s.updateMeasEnabled()
 	s.ok = widget.NewButton("OK", s.apply)
@@ -128,9 +131,14 @@ func (d *dashboard) deviceMenu() {
 	s.reset = widget.NewButton(i18n.T("Reset"), s.defaults)
 	buttons := container.NewHBox(s.reset, layout.NewSpacer(), s.cancel, s.ok)
 	header := widget.NewLabelWithStyle(i18n.T("Settings"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	content := container.NewPadded(container.NewBorder(container.NewVBox(header, widget.NewSeparator()), container.NewVBox(widget.NewSeparator(), buttons), nil, nil, s.tabs))
+	body := container.NewBorder(container.NewVBox(header, widget.NewSeparator()), container.NewVBox(widget.NewSeparator(), buttons), nil, nil, tabSurface)
+	content := container.NewPadded(body)
+	if d.mobileLayout {
+		content = container.New(layout.NewCustomPaddedLayout(8, 12, 12, 12), body)
+	}
 	s.popup = widget.NewModalPopUp(container.New(settingsCanvasLayout{d.window.Canvas()}, content), d.window.Canvas())
-	s.popup.Resize(d.window.Canvas().Size())
+	_, safeSize := d.window.Canvas().InteractiveArea()
+	s.popup.Resize(safeSize)
 	d.settings = s
 	s.popup.Show()
 }
@@ -309,9 +317,13 @@ func (s *settingsPanel) connectionSection() *fyne.Container {
 			})
 		}()
 	}
+	actions := fyne.CanvasObject(container.NewGridWithColumns(3, search, s.connect, s.disconnect))
+	if d.mobileLayout {
+		actions = container.NewVBox(search, s.connect, s.disconnect)
+	}
 	return container.NewVBox(
-		widget.NewForm(widget.NewFormItem(i18n.T("Instrument"), s.host), widget.NewFormItem("Port", s.port)),
-		container.NewGridWithColumns(3, search, s.connect, s.disconnect), choices, s.info,
+		newSettingsForm(widget.NewFormItem(i18n.T("Instrument"), s.host), widget.NewFormItem("Port", s.port)),
+		actions, choices, s.info,
 		settingsHint("Connect and Disconnect take effect immediately. The dialog stays open; OK saves the address for the next launch."),
 	)
 }
@@ -332,10 +344,13 @@ func (s *settingsPanel) demoSection() fyne.CanvasObject {
 	return container.NewVScroll(container.NewVBox(settingsHint("Local demo starts immediately without an instrument connection."), mode, start))
 }
 
-// Keep the overlay at the canvas size when rotating or resizing the window.
+// Follow the usable area, not the full canvas, when rotating or resizing.
 type settingsCanvasLayout struct{ canvas fyne.Canvas }
 
-func (l settingsCanvasLayout) MinSize([]fyne.CanvasObject) fyne.Size { return l.canvas.Size() }
+func (l settingsCanvasLayout) MinSize([]fyne.CanvasObject) fyne.Size {
+	_, size := l.canvas.InteractiveArea()
+	return size
+}
 func (l settingsCanvasLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 	for _, object := range objects {
 		object.Move(fyne.NewPos(0, 0))

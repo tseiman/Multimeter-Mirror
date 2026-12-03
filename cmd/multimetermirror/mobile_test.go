@@ -555,3 +555,130 @@ func TestIOSPortraitReadoutsCenteredAndRotate(t *testing.T) {
 	}
 	d.settings.close()
 }
+
+// Model the mobile canvas contract: Canvas.Size is the full screen, while
+// overlays are positioned and sized within InteractiveArea by the iOS driver.
+type insetTestCanvas struct {
+	fyne.Canvas
+	left, top, right, bottom float32
+}
+
+func (c *insetTestCanvas) InteractiveArea() (fyne.Position, fyne.Size) {
+	return fyne.NewPos(c.left, c.top), c.Canvas.Size().SubtractWidthHeight(c.left+c.right, c.top+c.bottom)
+}
+
+type insetTestWindow struct {
+	fyne.Window
+	canvas fyne.Canvas
+}
+
+func (w *insetTestWindow) Canvas() fyne.Canvas { return w.canvas }
+
+func TestSettingsRespectSmallPhoneSafeAreas(t *testing.T) {
+	previous := i18n.Language()
+	defer i18n.SetLocale(previous)
+	i18n.SetLocale("de")
+	for _, tc := range []struct {
+		name                                    string
+		width, height, left, top, right, bottom float32
+	}{
+		{"small-portrait", 320, 568, 0, 20, 0, 0},
+		{"small-landscape", 568, 320, 0, 0, 0, 0},
+		{"notch-portrait", 393, 852, 0, 59, 0, 34},
+		{"notch-landscape-right", 852, 393, 0, 0, 59, 21},
+		{"notch-landscape-left", 852, 393, 59, 0, 0, 21},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			application := test.NewApp()
+			defer application.Quit()
+			application.Settings().SetTheme(meterTheme{})
+			window := test.NewWindow(nil)
+			defer window.Close()
+			window.SetPadded(false)
+			window.Resize(fyne.NewSize(tc.width, tc.height))
+			if window.Canvas().Size() != fyne.NewSize(tc.width, tc.height) {
+				t.Fatal("test viewport differs from device size")
+			}
+			canvas := &insetTestCanvas{Canvas: window.Canvas(), left: tc.left, top: tc.top, right: tc.right, bottom: tc.bottom}
+			wrapped := &insetTestWindow{Window: window, canvas: canvas}
+			d := newDashboardForLayout(application, wrapped, true)
+			window.SetContent(d.root)
+			d.setDisplayConfig(display.DisplayConfig{Mode: display.LayoutThree, Meas: display.MeasLimits})
+			d.deviceMenu()
+			s := d.settings
+			position, area := canvas.InteractiveArea()
+			for _, overlay := range canvas.Overlays().List() {
+				overlay.Resize(area)
+				overlay.Move(position)
+			}
+			if s.popup.Size() != area {
+				t.Fatalf("overlay exceeds safe area: %v vs %v", s.popup.Size(), area)
+			}
+			for index := range s.tabs.Items {
+				s.tabs.SelectIndex(index)
+				for _, button := range []*widget.Button{s.ok, s.cancel, s.reset} {
+					point := application.Driver().AbsolutePositionForObject(button)
+					if point.X < position.X || point.Y < position.Y || point.X+button.Size().Width > position.X+area.Width+1 || point.Y+button.Size().Height > position.Y+area.Height+1 {
+						t.Fatalf("button %s outside safe area: %v + %v; area %v + %v", button.Text, point, button.Size(), position, area)
+					}
+				}
+				if content := s.tabs.Items[index].Content.(*container.Scroll); content.Content.Size().Width > content.Size().Width+1 {
+					t.Fatalf("section %d overflows horizontally: content %v viewport %v", index, content.Content.Size(), content.Size())
+				}
+				if index == 1 {
+					for _, source := range display.MeasSources {
+						s.source.SetSelected(source.Label())
+						content := s.tabs.Items[index].Content.(*container.Scroll)
+						if content.Content.Size().Width > content.Size().Width+1 {
+							t.Fatalf("MEAS %s exceeds viewport: %v vs %v", source, content.Content.Size(), content.Size())
+						}
+					}
+				}
+			}
+			if prefix := os.Getenv("HMC_SAFE_SETTINGS_PREVIEW"); prefix != "" {
+				s.tabs.SelectIndex(0)
+				f, err := os.Create(prefix + "-" + tc.name + ".png")
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = png.Encode(f, window.Canvas().Capture())
+				f.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Rotate with the dialog still open and update the simulated iOS insets.
+			canvas.left, canvas.top, canvas.right, canvas.bottom = 0, 0, 0, 0
+			notch := tc.top >= 59 || tc.left > 0 || tc.right > 0
+			if notch {
+				if tc.width > tc.height {
+					canvas.top = 59
+					canvas.bottom = 34
+				} else {
+					canvas.left = 59
+					canvas.right = 59
+					canvas.bottom = 21
+				}
+			}
+			window.Resize(fyne.NewSize(tc.height, tc.width))
+			position, area = canvas.InteractiveArea()
+			for _, overlay := range canvas.Overlays().List() {
+				overlay.Resize(area)
+				overlay.Move(position)
+			}
+			if s.popup.Size() != area {
+				t.Fatal("overlay did not follow rotated safe area")
+			}
+			for _, button := range []*widget.Button{s.ok, s.cancel, s.reset} {
+				point := application.Driver().AbsolutePositionForObject(button)
+				if point.X < position.X || point.Y < position.Y || point.X+button.Size().Width > position.X+area.Width+1 || point.Y+button.Size().Height > position.Y+area.Height+1 {
+					t.Fatalf("button %s clipped after rotation", button.Text)
+				}
+			}
+			test.Tap(s.cancel)
+			if d.settings != nil {
+				t.Fatal("Cancel unreachable")
+			}
+		})
+	}
+}

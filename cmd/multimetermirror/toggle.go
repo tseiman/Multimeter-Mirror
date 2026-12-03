@@ -68,7 +68,9 @@ type settingsSwitchRenderer struct {
 	thumb    *canvas.Circle
 }
 
-func (r *settingsSwitchRenderer) MinSize() fyne.Size { return fyne.NewSize(300, 44) }
+func (r *settingsSwitchRenderer) MinSize() fyne.Size {
+	return fyne.NewSize(180, max(float32(44), r.label.MinSize().Height))
+}
 func (r *settingsSwitchRenderer) Layout(size fyne.Size) {
 	r.label.Move(fyne.NewPos(0, 0))
 	r.label.Resize(fyne.NewSize(max(float32(1), size.Width-66), size.Height))

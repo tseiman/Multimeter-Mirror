@@ -24,12 +24,12 @@ func (d *dashboard) measMenu() {
 // newMeasEditor keeps edits in a draft until the settings dialog is confirmed.
 func newMeasEditor(source display.MeasSource, initial display.MeasOptions) (*fyne.Container, func() (display.MeasOptions, error)) {
 	options := initial
-	form := widget.NewForm()
+	form := newSettingsForm()
 	var readers []func() error
 	number := func(label string, value *float64) {
 		entry := widget.NewEntry()
 		entry.SetText(strconv.FormatFloat(*value, 'g', -1, 64))
-		form.Append(i18n.T(label), entry)
+		appendSettingsField(form, i18n.T(label), entry)
 		readers = append(readers, func() error {
 			x, err := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSpace(entry.Text), ",", "."), 64)
 			if err != nil || math.IsNaN(x) || math.IsInf(x, 0) {
@@ -42,7 +42,7 @@ func newMeasEditor(source display.MeasSource, initial display.MeasOptions) (*fyn
 	integer := func(label string, value *int) {
 		entry := widget.NewEntry()
 		entry.SetText(strconv.Itoa(*value))
-		form.Append(i18n.T(label), entry)
+		appendSettingsField(form, i18n.T(label), entry)
 		readers = append(readers, func() error {
 			x, err := strconv.Atoi(strings.TrimSpace(entry.Text))
 			if err != nil || x < 0 {
@@ -81,10 +81,10 @@ func newMeasEditor(source display.MeasSource, initial display.MeasOptions) (*fyn
 			units = []string{"V", "A"}
 		}
 		unit := widget.NewSelect(units, func(value string) { options.ParamUnit = value })
-		unit.PlaceHolder = i18n.T("Select a parameter base unit.")
+		unit.PlaceHolder = i18n.T("Choose unit")
 		unit.SetSelected(options.ParamUnit)
 		options.ParamUnit = unit.Selected
-		form.Append(i18n.T("Parameter base unit"), unit)
+		appendSettingsField(form, i18n.T("Parameter base unit"), unit)
 	}
 
 	label := widget.NewLabel(i18n.T(hint))
