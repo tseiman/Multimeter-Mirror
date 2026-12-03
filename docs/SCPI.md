@@ -55,7 +55,7 @@ Statistics displays Min, Max, Mean, Count, sample standard deviation (`n−1`), 
 
 ### Local MEAS prerequisites
 
-Select **Man 3**, then choose the MEAS source in Settings. Open **MEAS settings** (or tap the third row) to edit parameters. Parameters persist between launches and use base units, not the displayed engineering prefix; e.g. enter `0.01 V` as `0.01`, not `10` for 10 mV.
+Select **Man 3**, then choose the MEAS source in Settings. Edit parameters directly in the **MEAS** section (also opened by tapping the third row), then confirm with **OK**. Parameters persist between launches and use base units, not the displayed engineering prefix; e.g. enter `0.01 V` as `0.01`, not `10` for 10 mV.
 
 | Source | Inputs and parameters | Unavailable result |
 | --- | --- | --- |

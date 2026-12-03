@@ -8,8 +8,6 @@ import (
 	"image/color"
 	"log"
 	"runtime"
-	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -23,10 +21,9 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/tseiman/Multimeter-Mirror/internal/display"
 	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
-	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.14"
+const appVersion = "0.3.15"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -67,6 +64,7 @@ type dashboard struct {
 	rangeBar       *rangeBar
 	captureButton  *widget.Button
 	capturing      bool
+	settings       *settingsPanel
 }
 
 func newDashboard(application fyne.App, window fyne.Window) *dashboard {
@@ -93,8 +91,12 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 	d.captureButton.Disable()
 	full := widget.NewButtonWithIcon("", theme.ViewFullScreenIcon(), func() { window.SetFullScreen(!window.FullScreen()) })
 	window.Canvas().SetOnTypedKey(func(event *fyne.KeyEvent) {
-		if event.Name == fyne.KeyEscape && window.FullScreen() {
-			window.SetFullScreen(false)
+		if event.Name == fyne.KeyEscape {
+			if d.settings != nil {
+				d.settings.close()
+			} else if window.FullScreen() {
+				window.SetFullScreen(false)
+			}
 		}
 	})
 	if application.Driver().Device().IsMobile() {
@@ -141,6 +143,9 @@ func (d *dashboard) startSavedConnection() {
 
 func (d *dashboard) apply(s display.Snapshot) {
 	d.latest = s
+	if d.settings != nil {
+		d.settings.info.SetText(s.Status + "\n" + s.Identity)
+	}
 	d.rangeBar.Set(s.Range)
 	if s.Connected && !s.Demo && !d.capturing {
 		d.captureButton.Enable()
@@ -328,171 +333,11 @@ func (d *dashboard) unitMenu() {
 	popup.Show()
 }
 
-func (d *dashboard) deviceMenu() {
-	host := widget.NewEntry()
-	host.SetText(d.app.Preferences().StringWithFallback("host", "R-HMC8012-00082.local"))
-	host.SetPlaceHolder(i18n.T("Hostname or IP address"))
-	port := widget.NewEntry()
-	port.SetText(d.app.Preferences().StringWithFallback("port", "5025"))
-	info := widget.NewLabel("")
-	info.Wrapping = fyne.TextWrapWord
-	if d.latest.Identity != "" {
-		info.SetText(d.latest.Identity)
-	}
-	choices := widget.NewSelect([]string{}, nil)
-	choices.PlaceHolder = i18n.T("Discovered instruments")
-	choices.Hide()
-	var found []meter.Device
-	choices.OnChanged = func(name string) {
-		for _, device := range found {
-			if name == device.Name {
-				host.SetText(device.Address)
-			}
-		}
-	}
-	var popup *dialog.CustomDialog
-	connect := widget.NewButton(i18n.T("Connect"), func() {
-		address := strings.TrimSpace(host.Text)
-		number, err := strconv.Atoi(port.Text)
-		if address == "" || strings.Contains(address, "/") || err != nil || number < 1 || number > 65535 {
-			info.SetText(i18n.T("Enter an instrument address and a valid port."))
-			return
-		}
-		d.app.Preferences().SetString("host", address)
-		d.app.Preferences().SetString("port", port.Text)
-		if d.cancelCapture != nil {
-			d.cancelCapture()
-		}
-		d.engine.Start(address, port.Text)
-		d.active = true
-		popup.Hide()
-	})
-	connect.Importance = widget.HighImportance
-	search := widget.NewButtonWithIcon(i18n.T("Find instruments"), theme.SearchIcon(), nil)
-	search.OnTapped = func() {
-		if d.cancelSearch != nil {
-			d.cancelSearch()
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-		d.cancelSearch = cancel
-		search.Disable()
-		info.SetText(i18n.T("Searching the local network …"))
-		go func() {
-			devices, err := meter.Discover(ctx)
-			fyne.Do(func() {
-				search.Enable()
-				if err != nil {
-					info.SetText(err.Error())
-					return
-				}
-				found = devices
-				names := make([]string, 0, len(devices))
-				for _, device := range devices {
-					names = append(names, device.Name)
-				}
-				choices.Options = names
-				choices.Refresh()
-				choices.Show()
-				info.SetText(fmt.Sprintf(i18n.T("%d instrument(s) found"), len(devices)))
-			})
-		}()
-	}
-	form := widget.NewForm(widget.NewFormItem(i18n.T("Instrument"), host), widget.NewFormItem("Port", port))
-	rangeCheck := widget.NewCheck(i18n.T("Show range bar below the primary reading"), d.setRangeVisible)
-	rangeCheck.SetChecked(d.rangeBar.Visible())
-	config := d.engine.DisplayConfig()
-	measLabels := make([]string, 0, len(display.MeasSources))
-	for _, source := range display.MeasSources {
-		measLabels = append(measLabels, source.Label())
-	}
-	measSelect := widget.NewSelect(measLabels, nil)
-	measSelect.SetSelected(config.Meas.Label())
-	measSelect.OnChanged = func(label string) {
-		current := d.engine.DisplayConfig()
-		for _, source := range display.MeasSources {
-			if source.Label() == label {
-				current.Meas = source
-				break
-			}
-		}
-		d.setDisplayConfig(current)
-	}
-	layoutSelect := widget.NewSelect([]string{"Auto", "Man 1", "Man 2", "Man 3"}, nil)
-	layoutSelect.SetSelected(config.Mode.Badge())
-	measSettings := widget.NewButton(i18n.T("MEAS settings"), func() { popup.Hide(); d.measMenu() })
-	updateMeasEnabled := func(mode display.LayoutMode) {
-		if mode == display.LayoutThree {
-			measSelect.Enable()
-			measSettings.Enable()
-		} else {
-			measSelect.Disable()
-			measSettings.Disable()
-		}
-	}
-	updateMeasEnabled(config.Mode)
-	layoutSelect.OnChanged = func(label string) {
-		current := d.engine.DisplayConfig()
-		for mode := display.LayoutAuto; mode <= display.LayoutThree; mode++ {
-			if mode.Badge() == label {
-				current.Mode = mode
-				break
-			}
-		}
-		d.setDisplayConfig(current)
-		updateMeasEnabled(current.Mode)
-	}
-	readoutForm := widget.NewForm(widget.NewFormItem(i18n.T("Readout layout"), layoutSelect), widget.NewFormItem(i18n.T("MEAS source"), measSelect))
-	layoutHint := widget.NewLabel(i18n.T("Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app."))
-	layoutHint.Wrapping = fyne.TextWrapWord
-	demoButton := widget.NewButton("Demo", func() { popup.Hide(); d.demoMenu() })
-	settingsContent := container.NewVBox(readoutForm, measSettings, layoutHint, rangeCheck)
-	if runtime.GOOS == "ios" {
-		settingsContent.Add(d.backgroundDisconnectSetting())
-	}
-	settingsContent.Add(form)
-	settingsContent.Add(search)
-	settingsContent.Add(choices)
-	settingsContent.Add(info)
-	settingsContent.Add(demoButton)
-	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(settingsContent), d.window)
-	disconnect := widget.NewButton(i18n.T("Disconnect"), func() { d.stop(); popup.Hide() })
-	closeButton := widget.NewButton(i18n.T("Close"), func() { popup.Hide() })
-	popup.SetButtons([]fyne.CanvasObject{disconnect, closeButton, connect})
-	popup.SetOnClosed(func() {
-		if d.cancelSearch != nil {
-			d.cancelSearch()
-		}
-	})
-	popup.Resize(fyne.NewSize(min(650, d.window.Canvas().Size().Width-32), min(310, d.window.Canvas().Size().Height-24)))
-	popup.Show()
-}
-func (d *dashboard) demoMenu() {
-	modeIDs := map[string]string{
-		i18n.T("Power"):             display.DemoPower,
-		i18n.T("Secondary reading"): display.DemoSecondary,
-		i18n.T("Voltage"):           display.DemoVoltage,
-		i18n.T("Current"):           display.DemoCurrent,
-		"Diode":                     display.DemoDiode,
-		i18n.T("Continuity"):        display.DemoContinuity,
-	}
-	mode := widget.NewSelect([]string{i18n.T("Power"), i18n.T("Secondary reading"), i18n.T("Voltage"), i18n.T("Current"), "Diode", i18n.T("Continuity")}, nil)
-	mode.SetSelected(i18n.T("Power"))
-	dialog.NewCustomConfirm(i18n.T("Local demo"), i18n.T("Start"), i18n.T("Cancel"), container.NewVBox(widget.NewLabel(i18n.T("No instrument connection.")), mode), func(ok bool) {
-		if ok {
-			if d.cancelCapture != nil {
-				d.cancelCapture()
-			}
-			d.engine.SetDemoMode(modeIDs[mode.Selected])
-			d.engine.Demo()
-			d.active = true
-		}
-	}, d.window).Show()
-}
 func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 17})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 18})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)
@@ -535,13 +380,4 @@ func main() {
 	}
 	log.Print(appName + ": entering UI event loop")
 	window.ShowAndRun()
-}
-
-// Disabling this preference keeps sockets open; iOS still controls execution time.
-func (d *dashboard) backgroundDisconnectSetting() fyne.CanvasObject {
-	check := widget.NewCheck(i18n.T("Disconnect when app enters background"), func(value bool) { d.app.Preferences().SetBool("disconnectInBackground", value) })
-	check.SetChecked(d.app.Preferences().BoolWithFallback("disconnectInBackground", false))
-	hint := widget.NewLabel(i18n.T("When disabled, the connection stays open. iOS may still suspend updates in the background. Keeping it active can use more battery."))
-	hint.Wrapping = fyne.TextWrapWord
-	return container.NewVBox(check, hint)
 }

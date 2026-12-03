@@ -3,25 +3,27 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"math"
-	"strconv"
-	"strings"
-
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 	"github.com/tseiman/Multimeter-Mirror/internal/display"
 	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
+	"math"
+	"strconv"
+	"strings"
 )
 
-// measMenu edits local calculation parameters; it never sends device commands.
 func (d *dashboard) measMenu() {
-	config := d.engine.DisplayConfig()
-	if config.Mode != display.LayoutThree {
+	if d.engine.DisplayConfig().Mode != display.LayoutThree {
 		return
 	}
-	options := config.Options
+	d.deviceMenu()
+	d.settings.tabs.SelectIndex(1)
+}
+
+// newMeasEditor keeps edits in a draft until the settings dialog is confirmed.
+func newMeasEditor(source display.MeasSource, initial display.MeasOptions) (*fyne.Container, func() (display.MeasOptions, error)) {
+	options := initial
 	form := widget.NewForm()
 	var readers []func() error
 	number := func(label string, value *float64) {
@@ -51,11 +53,12 @@ func (d *dashboard) measMenu() {
 		})
 	}
 	hint := "Parameters use base units, without prefixes. Changes affect this app only."
-	switch config.Meas {
+	switch source {
 	case display.MeasPower:
 		number("Wire resistance (Ω)", &options.WireResistance)
 		hint = "Power requires DC voltage and DC current. Tap the second unit and explicitly select DC."
 	case display.MeasStatistics:
+		hint = "Collects samples only while Statistics is selected. Selecting it again starts from zero."
 		integer("Sample limit (0 = unlimited)", &options.StatsLimit)
 	case display.MeasRMS:
 		hint = "AC+DC RMS requires matching voltage or current components. Tap the second unit and select the opposite AC/DC component."
@@ -72,9 +75,9 @@ func (d *dashboard) measMenu() {
 		number("Log interval (seconds, minimum 0.05)", &options.LogInterval)
 		integer("Log limit (0 = unlimited)", &options.LogLimit)
 	}
-	if config.Meas == display.MeasDB || config.Meas == display.MeasOffset || config.Meas == display.MeasLimits {
+	if source == display.MeasDB || source == display.MeasOffset || source == display.MeasLimits {
 		units := []string{"V", "A", "Ω", "Hz", "F", "°C", "°F", "K"}
-		if config.Meas == display.MeasDB {
+		if source == display.MeasDB {
 			units = []string{"V", "A"}
 		}
 		unit := widget.NewSelect(units, func(value string) { options.ParamUnit = value })
@@ -83,61 +86,24 @@ func (d *dashboard) measMenu() {
 		options.ParamUnit = unit.Selected
 		form.Append(i18n.T("Parameter base unit"), unit)
 	}
-	apply := func() bool {
+
+	label := widget.NewLabel(i18n.T(hint))
+	label.Wrapping = fyne.TextWrapWord
+	read := func() (display.MeasOptions, error) {
 		for _, read := range readers {
 			if err := read(); err != nil {
-				dialog.ShowError(err, d.window)
-				return false
+				return initial, err
 			}
 		}
 		if !options.Valid() {
-			dialog.ShowInformation(i18n.T("MEAS settings"), i18n.T("Check parameter ranges: positive references, lower ≤ upper, sample limit ≤ 50000, log interval ≥ 0.05 s."), d.window)
-			return false
+			return initial, fmt.Errorf("%s", i18n.T("Check parameter ranges: positive references, lower ≤ upper, sample limit ≤ 50000, log interval ≥ 0.05 s."))
 		}
-		if (config.Meas == display.MeasDB || config.Meas == display.MeasOffset || config.Meas == display.MeasLimits) && options.ParamUnit == "" {
-			dialog.ShowInformation(i18n.T("MEAS settings"), i18n.T("Select a parameter base unit."), d.window)
-			return false
+		if (source == display.MeasDB || source == display.MeasOffset || source == display.MeasLimits) && options.ParamUnit == "" {
+			return initial, fmt.Errorf("%s", i18n.T("Select a parameter base unit."))
 		}
-		current := d.engine.DisplayConfig()
-		if current.Meas != config.Meas || current.Mode != display.LayoutThree {
-			return false
-		}
-		current.Options = options
-		d.setDisplayConfig(current)
-		return true
+		return options, nil
 	}
-	label := widget.NewLabel(i18n.T(hint))
-	label.Wrapping = fyne.TextWrapWord
-	contents := container.NewVBox(label, form)
-	if config.Meas == display.MeasStatistics {
-		contents.Add(widget.NewButton(i18n.T("Reset app statistics"), d.engine.ResetStatistics))
-	}
-	if config.Meas == display.MeasLogging {
-		contents.Add(widget.NewButton(i18n.T("Start local CSV log"), func() {
-			if !apply() {
-				return
-			}
-			if err := d.engine.StartLocalLog(""); err != nil {
-				dialog.ShowError(err, d.window)
-			}
-		}))
-		contents.Add(widget.NewButton(i18n.T("Stop local CSV log"), func() {
-			path, err := d.engine.StopLocalLog()
-			if err != nil {
-				dialog.ShowError(err, d.window)
-			} else {
-				dialog.ShowInformation(i18n.T("Local CSV log"), path, d.window)
-			}
-		}))
-	}
-	popup := dialog.NewCustomWithoutButtons(i18n.T("MEAS settings")+" · "+config.Meas.Label(), container.NewVScroll(contents), d.window)
-	popup.SetButtons([]fyne.CanvasObject{widget.NewButton(i18n.T("Cancel"), popup.Hide), widget.NewButton(i18n.T("Apply"), func() {
-		if apply() {
-			popup.Hide()
-		}
-	})})
-	popup.Resize(fyne.NewSize(min(float32(640), d.window.Canvas().Size().Width-32), min(float32(310), d.window.Canvas().Size().Height-24)))
-	popup.Show()
+	return container.NewVBox(label, form), read
 }
 
 func loadMeasOptions(raw string) display.MeasOptions {

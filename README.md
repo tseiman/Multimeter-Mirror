@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.14 / Build 17**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.15 / Build 18**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ In Settings, choose **Auto**, **Man 1** (primary), **Man 2** (primary + secondar
 Return to Auto at any time. These options change only the application, not the instrument settings.
 The secondary unit still uses the explicit `?` selector, even before a reading is available.
 
-For Man 3, select the MEAS source, then open **MEAS settings** or tap the third row. Calculation parameters are saved locally. Enter references, offsets and limits in base units (e.g. `0.01 V`, not `10 mV`). Power requires primary DC voltage and explicitly assigned secondary DC current, or the reverse. To configure that signal, tap the secondary unit and choose **DC**. The app does not guess AC/DC from a unit such as A alone. Statistics collects primary samples only while selected in Man 3 and starts from zero each time it is selected again; it does not depend on the instrument's statistics setting. Logging starts only through its explicit start button. Prerequisites and formulas for every source are documented in [docs/SCPI.md](docs/SCPI.md).
+For Man 3, select the MEAS source, then open the **MEAS** section in Settings or tap the third row. Calculation parameters are saved locally. Enter references, offsets and limits in base units (e.g. `0.01 V`, not `10 mV`). Power requires primary DC voltage and explicitly assigned secondary DC current, or the reverse. To configure that signal, tap the secondary unit and choose **DC**. The app does not guess AC/DC from a unit such as A alone. Statistics collects primary samples only while selected in Man 3 and starts from zero each time it is selected again; it does not depend on the instrument's statistics setting. Logging starts only through its explicit start button. Prerequisites and formulas for every source are documented in [docs/SCPI.md](docs/SCPI.md).
 
 A missing or incompatible input appears as a dash with an explanation. The application does not send `MEAS?` or invent a `FETC3?` command.
 
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.15 --build 18
+python3 scripts/version.py 0.3.16 --build 19
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -123,3 +123,9 @@ Dependencies and pinned module versions are listed in `go.mod` and `go.sum`.
 ## iOS background connection
 
 Settings includes **Disconnect when app enters background**, disabled by default. Enable it to close the SCPI connection when switching apps; otherwise the app leaves the connection open. The preference is saved; returning to the foreground does not deliberately reconnect an untouched connection. iOS can still suspend execution, so uninterrupted background polling is not guaranteed. Quitting the application continues to close all connections regardless of this preference.
+
+## Settings
+
+The settings overlay fills the app and has separate Display, MEAS, Connection, and Demo sections. MEAS parameters are edited directly in the MEAS section. **OK** applies and saves the draft; **Cancel** (or Escape) discards it. **Reset** loads default values into the draft and requires OK to apply them.
+
+Connect and Disconnect are immediate actions in the Connection section and leave settings open. They do not save an edited address; OK saves it for the next launch. Cancel does not undo an explicit connection action. Demo starts immediately too. Statistics reset and CSV start/stop requests are performed on OK.

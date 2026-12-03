@@ -190,67 +190,49 @@ func TestManualLayoutSettingsAndPersistence(t *testing.T) {
 			defer application.Quit()
 			window := test.NewWindow(nil)
 			defer window.Close()
+			window.Resize(fyne.NewSize(844, 390))
 			d := newDashboard(application, window)
 			window.SetContent(d.root)
-			window.Resize(fyne.NewSize(844, 390))
-			d.apply(display.Snapshot{Connected: true, MeasSource: display.MeasPower, Fields: []display.Field{display.MainField(6, meter.State{Function: "VOLT"}), display.PowerField(.12)}})
 			d.deviceMenu()
-			var layoutSelect, measSelect *widget.Select
-			visited := map[fyne.CanvasObject]bool{}
-			var walk func(fyne.CanvasObject)
-			walk = func(object fyne.CanvasObject) {
-				if object == nil || visited[object] {
-					return
-				}
-				visited[object] = true
-				if control, ok := object.(*widget.Select); ok {
-					for _, option := range control.Options {
-						if option == "Man 3" {
-							layoutSelect = control
-						}
-						if option == display.MeasStatistics.Label() {
-							measSelect = control
-						}
-					}
-				}
-				if c, ok := object.(*fyne.Container); ok {
-					for _, child := range c.Objects {
-						walk(child)
-					}
-				}
-				if w, ok := object.(fyne.Widget); ok {
-					for _, child := range test.WidgetRenderer(w).Objects() {
-						walk(child)
-					}
-				}
+			s := d.settings
+			if !s.source.Disabled() {
+				t.Fatal("MEAS enabled in Auto")
 			}
-			for _, overlay := range window.Canvas().Overlays().List() {
-				walk(overlay)
+			s.layout.SetSelected("Man 3")
+			s.source.SetSelected(display.MeasStatistics.Label())
+			if s.source.Disabled() || d.engine.DisplayConfig().Mode != display.LayoutAuto {
+				t.Fatal("draft applied before OK")
 			}
-			if layoutSelect == nil || measSelect == nil || !measSelect.Disabled() {
-				t.Fatal("layout settings missing or MEAS not disabled in Auto")
+			test.Tap(s.ok)
+			if d.settings != nil || d.engine.DisplayConfig().Mode != display.LayoutThree || d.engine.DisplayConfig().Meas != display.MeasStatistics {
+				t.Fatal("OK did not apply settings")
 			}
-			layoutSelect.SetSelected("Man 3")
-			if measSelect.Disabled() || d.status.Text != "Man 3" || !d.rows[1].Visible() || !d.rows[2].Visible() || d.rows[1].field.Number != "-" {
-				t.Fatal("manual three-row layout incorrect")
+			second := test.NewWindow(nil)
+			defer second.Close()
+			restored := newDashboard(application, second)
+			if restored.engine.DisplayConfig() != d.engine.DisplayConfig() {
+				t.Fatal("settings not restored")
 			}
-			measSelect.SetSelected(display.MeasStatistics.Label())
-			if d.rows[2].field.Number != "-" || d.rows[2].field.Label != display.MeasStatistics.Label() {
-				t.Fatal("previous power relabeled as mean")
+			d.deviceMenu()
+			s = d.settings
+			s.layout.SetSelected("Man 1")
+			test.Tap(s.cancel)
+			if d.engine.DisplayConfig().Mode != display.LayoutThree {
+				t.Fatal("Cancel applied draft")
 			}
-			secondWindow := test.NewWindow(nil)
-			defer secondWindow.Close()
-			restored := newDashboard(application, secondWindow)
-			if config := restored.engine.DisplayConfig(); config.Mode != display.LayoutThree || config.Meas != display.MeasStatistics {
-				t.Fatalf("preferences not restored: %+v", config)
+			d.deviceMenu()
+			s = d.settings
+			test.Tap(s.reset)
+			if s.config.Mode != display.LayoutAuto || d.engine.DisplayConfig().Mode != display.LayoutThree {
+				t.Fatal("Reset must edit draft only")
 			}
-			layoutSelect.SetSelected("Man 1")
-			if d.rows[1].Visible() || d.rows[2].Visible() || d.status.Text != "Man 1" {
-				t.Fatal("one-row override ignored")
-			}
-			layoutSelect.SetSelected("Auto")
-			if d.status.Text != "Auto" || d.rows[1].Visible() || !d.rows[2].Visible() || d.rows[2].field.Number == "-" {
-				t.Fatal("automatic layout not restored")
+			test.Tap(s.cancel)
+			d.deviceMenu()
+			s = d.settings
+			test.Tap(s.reset)
+			test.Tap(s.ok)
+			if d.engine.DisplayConfig().Mode != display.LayoutAuto {
+				t.Fatal("Reset + OK did not restore defaults")
 			}
 		})
 	}
@@ -304,22 +286,17 @@ func TestMeasParametersAreEditableAndPersisted(t *testing.T) {
 			window.SetContent(d.root)
 			d.setDisplayConfig(display.DisplayConfig{Mode: display.LayoutThree, Meas: source})
 			d.measMenu()
-			var apply *widget.Button
-			var unit *widget.Select
-			visited := map[fyne.CanvasObject]bool{}
+			s := d.settings
+			if s.tabs.SelectedIndex() != 1 {
+				t.Fatal("MEAS did not open its settings section")
+			}
 			var walk func(fyne.CanvasObject)
 			walk = func(object fyne.CanvasObject) {
-				if object == nil || visited[object] {
-					return
-				}
-				visited[object] = true
-				if button, ok := object.(*widget.Button); ok && button.Text == i18n.T("Apply") {
-					apply = button
-				}
-				if selectBox, ok := object.(*widget.Select); ok {
-					for _, option := range selectBox.Options {
+				if control, ok := object.(*widget.Select); ok {
+					for _, option := range control.Options {
 						if option == "V" {
-							unit = selectBox
+							control.SetSelected("V")
+							break
 						}
 					}
 				}
@@ -328,42 +305,19 @@ func TestMeasParametersAreEditableAndPersisted(t *testing.T) {
 						walk(child)
 					}
 				}
-				if w, ok := object.(fyne.Widget); ok {
-					for _, child := range test.WidgetRenderer(w).Objects() {
-						walk(child)
+				if form, ok := object.(*widget.Form); ok {
+					for _, item := range form.Items {
+						walk(item.Widget)
 					}
 				}
 			}
-			for _, overlay := range window.Canvas().Overlays().List() {
-				walk(overlay)
+			walk(s.parameters)
+			test.Tap(s.ok)
+			if d.settings != nil {
+				t.Fatal("MEAS parameters not accepted")
 			}
-			if apply == nil {
-				t.Fatal("MEAS parameter dialog missing")
-			}
-			if path := os.Getenv("HMC_MEAS_PREVIEW"); path != "" && source == display.MeasDB {
-				f, err := os.Create(path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				err = png.Encode(f, window.Canvas().Capture())
-				f.Close()
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
-			if unit != nil {
-				unit.SetSelected("V")
-			}
-			test.Tap(apply)
-			if len(window.Canvas().Overlays().List()) != 0 {
-				t.Fatal("parameter dialog did not apply")
-			}
-			saved := loadMeasOptions(application.Preferences().String("measOptions"))
-			if saved != d.engine.DisplayConfig().Options {
-				t.Fatal("MEAS parameters not persisted")
-			}
-			if unit != nil && saved.ParamUnit != "V" {
-				t.Fatal("base unit not applied")
+			if options := loadMeasOptions(application.Preferences().String("measOptions")); options != d.engine.DisplayConfig().Options {
+				t.Fatal("MEAS options not saved")
 			}
 		})
 	}
@@ -374,22 +328,91 @@ func TestBackgroundDisconnectDefaultsOffAndPersists(t *testing.T) {
 	defer application.Quit()
 	window := test.NewWindow(nil)
 	defer window.Close()
+	window.Resize(fyne.NewSize(844, 390))
 	d := newDashboard(application, window)
-	panel := d.backgroundDisconnectSetting().(*fyne.Container)
-	check := panel.Objects[0].(*widget.Check)
-	if check.Checked {
-		t.Fatal("background disconnect must default off on iOS")
+	window.SetContent(d.root)
+	d.deviceMenu()
+	s := d.settings
+	if s.background.Checked {
+		t.Fatal("background disconnect must default off")
 	}
-	test.Tap(check)
-	if !application.Preferences().Bool("disconnectInBackground") {
-		t.Fatal("enabled preference not saved")
-	}
-	reopened := d.backgroundDisconnectSetting().(*fyne.Container).Objects[0].(*widget.Check)
-	if !reopened.Checked {
-		t.Fatal("saved preference not restored")
-	}
-	test.Tap(reopened)
+	s.background.SetChecked(true)
+	test.Tap(s.cancel)
 	if application.Preferences().Bool("disconnectInBackground") {
-		t.Fatal("disabled preference not saved")
+		t.Fatal("Cancel saved background preference")
+	}
+	d.deviceMenu()
+	s = d.settings
+	s.background.SetChecked(true)
+	test.Tap(s.ok)
+	if !application.Preferences().Bool("disconnectInBackground") {
+		t.Fatal("background preference not saved")
+	}
+	d.deviceMenu()
+	s = d.settings
+	if !s.background.Checked {
+		t.Fatal("background preference not restored")
+	}
+	s.close()
+}
+
+func TestSettingsSectionsAndActions(t *testing.T) {
+	previous := i18n.Language()
+	defer i18n.SetLocale(previous)
+	for _, language := range []string{"de", "en"} {
+		t.Run(language, func(t *testing.T) {
+			i18n.SetLocale(language)
+			application := test.NewApp()
+			defer application.Quit()
+			application.Settings().SetTheme(meterTheme{})
+			window := test.NewWindow(nil)
+			defer window.Close()
+			window.Resize(fyne.NewSize(844, 390))
+			d := newDashboard(application, window)
+			window.SetContent(d.root)
+			d.setDisplayConfig(display.DisplayConfig{Mode: display.LayoutThree, Meas: display.MeasStatistics})
+			d.deviceMenu()
+			s := d.settings
+			if s.popup.Size() != window.Canvas().Size() {
+				t.Fatalf("settings do not fill canvas: %v vs %v", s.popup.Size(), window.Canvas().Size())
+			}
+			window.Resize(fyne.NewSize(1000, 430))
+			if s.popup.Size() != window.Canvas().Size() {
+				t.Fatal("settings did not grow with window")
+			}
+			window.Resize(fyne.NewSize(844, 390))
+			if s.popup.Size() != window.Canvas().Size() {
+				t.Fatal("settings did not shrink with window")
+			}
+			if len(s.tabs.Items) != 4 {
+				t.Fatal("settings sections missing")
+			}
+			s.tabs.SelectIndex(2)
+			s.host.SetText("")
+			test.Tap(s.connect)
+			if s.closed || d.settings != s || s.info.Text == "" {
+				t.Fatal("invalid Connect closed settings or did not report error")
+			}
+			test.Tap(s.disconnect)
+			if s.closed || d.settings != s {
+				t.Fatal("Disconnect closed settings")
+			}
+			s.host.SetText("R-HMC8012-00082.local")
+			if prefix := os.Getenv("HMC_SETTINGS_PREVIEW"); prefix != "" {
+				for index, section := range []string{"display", "meas", "connection", "demo"} {
+					s.tabs.SelectIndex(index)
+					f, err := os.Create(prefix + "-" + language + "-" + section + ".png")
+					if err != nil {
+						t.Fatal(err)
+					}
+					err = png.Encode(f, window.Canvas().Capture())
+					f.Close()
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			s.close()
+		})
 	}
 }

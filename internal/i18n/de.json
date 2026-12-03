@@ -119,5 +119,16 @@
   "Measurement changed; start a new log.": "Messfunktion geändert; neue Aufzeichnung starten.",
   "Select Man 3 and Logging first.": "Zuerst Man 3 und Aufzeichnung auswählen.",
   "Disconnect when app enters background": "Beim Wechsel in den Hintergrund trennen",
-  "When disabled, the connection stays open. iOS may still suspend updates in the background. Keeping it active can use more battery.": "Wenn deaktiviert, bleibt die Verbindung offen. iOS kann Aktualisierungen im Hintergrund trotzdem anhalten. Eine aktive Verbindung kann mehr Akku benötigen."
+  "When disabled, the connection stays open. iOS may still suspend updates in the background. Keeping it active can use more battery.": "Wenn deaktiviert, bleibt die Verbindung offen. iOS kann Aktualisierungen im Hintergrund trotzdem anhalten. Eine aktive Verbindung kann mehr Akku benötigen.",
+  "Display": "Anzeige",
+  "Connection": "Verbindung",
+  "Reset": "Zurücksetzen",
+  "No change": "Unverändert",
+  "Reset app statistics when pressing OK": "App-Statistik bei OK zurücksetzen",
+  "CSV recording on OK": "CSV-Aufzeichnung bei OK",
+  "Select Man 3 in Display to enable MEAS. Parameters are applied with OK.": "Unter Anzeige „Man 3“ wählen, um MEAS zu aktivieren. Parameter werden mit OK übernommen.",
+  "Connect and Disconnect take effect immediately. The dialog stays open; OK saves the address for the next launch.": "Verbinden und Trennen wirken sofort. Der Dialog bleibt offen. OK speichert die Adresse für den nächsten Start.",
+  "Start demo": "Demo starten",
+  "Local demo starts immediately without an instrument connection.": "Die lokale Demo startet sofort ohne Verbindung zum Messgerät.",
+  "Collects samples only while Statistics is selected. Selecting it again starts from zero.": "Sammelt nur Messwerte, solange Statistik ausgewählt ist. Bei erneuter Auswahl beginnt sie bei null."
 }
