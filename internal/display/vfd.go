@@ -111,7 +111,7 @@ func matrixGlyphs() map[rune][]string {
 	return denseGlyphs
 }
 
-func DrawVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
+func drawLegacyVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
 	width = max(1, width)
 	height = max(1, height)
 	out := image.NewRGBA(image.Rect(0, 0, width, height))
@@ -165,6 +165,77 @@ func DrawVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
 			}
 		}
 		column += len(g[0]) + 1
+	}
+	return out
+}
+
+// VFDPitch is a display-wide physical-pixel pitch, independent of text size.
+// Font sizes change the number of illuminated cells, never the cell size.
+const VFDPitch = 2.25
+
+var outlineOnce sync.Once
+var outlineFont *opentype.Font
+
+func DrawVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
+	width = max(1, width)
+	height = max(1, height)
+	outlineOnce.Do(func() { outlineFont, _ = opentype.Parse(goregular.TTF) })
+	if outlineFont == nil {
+		return drawLegacyVFD(text, ink, width, height)
+	}
+	size := float64(height) * 1.5
+	face, _ := opentype.NewFace(outlineFont, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingNone})
+	bounds, _ := font.BoundString(face, text)
+	bw, bh := float64(bounds.Max.X-bounds.Min.X)/64, float64(bounds.Max.Y-bounds.Min.Y)/64
+	scale := math.Min(float64(max(1, width-4))/math.Max(1, bw), float64(max(1, height-4))/math.Max(1, bh))
+	_ = face.Close()
+	face, _ = opentype.NewFace(outlineFont, &opentype.FaceOptions{Size: math.Max(1, size*scale), DPI: 72, Hinting: font.HintingNone})
+	defer face.Close()
+	bounds, _ = font.BoundString(face, text)
+	bw, bh = float64(bounds.Max.X-bounds.Min.X)/64, float64(bounds.Max.Y-bounds.Min.Y)/64
+	mask := image.NewAlpha(image.Rect(0, 0, width, height))
+	drawer := font.Drawer{Dst: mask, Src: image.White, Face: face, Dot: fixed.Point26_6{
+		X: fixed.Int26_6(((float64(width)-bw)/2 - float64(bounds.Min.X)/64) * 64),
+		Y: fixed.Int26_6(((float64(height)-bh)/2 - float64(bounds.Min.Y)/64) * 64),
+	}}
+	if text == "-" || text == "—" || text == "–" {
+		// Missing values use a short horizontal stroke, never a stretched glyph.
+		half := max(8, min(width/6, height/3))
+		for y := max(0, height/2-1); y < min(height, height/2+2); y++ {
+			for x := max(0, width/2-half); x < min(width, width/2+half); x++ {
+				mask.SetAlpha(x, y, color.Alpha{A: 255})
+			}
+		}
+	} else {
+		drawer.DrawString(text)
+	}
+	cols, rows := int(math.Ceil(float64(width)/VFDPitch)), int(math.Ceil(float64(height)/VFDPitch))
+	cells := make([]float64, cols*rows)
+	for cy := 0; cy < rows; cy++ {
+		for cx := 0; cx < cols; cx++ {
+			x, y := (float64(cx)+.5)*VFDPitch, (float64(cy)+.5)*VFDPitch
+			total := 0.0
+			for _, offset := range [][2]float64{{0, 0}, {-.5, 0}, {.5, 0}, {0, -.5}, {0, .5}} {
+				total += float64(mask.AlphaAt(int(x+offset[0]), int(y+offset[1])).A) / 255
+			}
+			cells[cy*cols+cx] = total / 5
+		}
+	}
+	out := image.NewRGBA(mask.Rect)
+	for y := 0; y < height; y++ {
+		cy := int(float64(y) / VFDPitch)
+		dy := math.Abs(float64(y)+.5-(float64(cy)+.5)*VFDPitch) / VFDPitch
+		for x := 0; x < width; x++ {
+			cx := int(float64(x) / VFDPitch)
+			dx := math.Abs(float64(x)+.5-(float64(cx)+.5)*VFDPitch) / VFDPitch
+			d := math.Max(dx, dy)
+			core := math.Min(1, math.Max(0, (.46-d)/.10))
+			halo := math.Max(0, (.55-d)/.20) * .035
+			light := cells[cy*cols+cx]
+			intensity := math.Min(1, (.018+light*.982)*core+light*halo)
+			a := float64(ink.A) * intensity
+			out.SetRGBA(x, y, color.RGBA{uint8(float64(ink.R) * a / 255), uint8(float64(ink.G) * a / 255), uint8(float64(ink.B) * a / 255), uint8(a)})
+		}
 	}
 	return out
 }

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/image/bmp"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
+	"golang.org/x/image/bmp"
 )
 
 func deviceBMP(t *testing.T) []byte {

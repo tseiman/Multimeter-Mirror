@@ -24,7 +24,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.9"
+const appVersion = "0.3.10"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -422,7 +422,7 @@ func (d *dashboard) deviceMenu() {
 		updateMeasEnabled(current.Mode)
 	}
 	readoutForm := widget.NewForm(widget.NewFormItem(i18n.T("Readout layout"), layoutSelect), widget.NewFormItem(i18n.T("MEAS source"), measSelect))
-	layoutHint := widget.NewLabel(i18n.T("Manual modes select app rows only. Missing readings show a dash. MEAS requires the matching calculation to be active on the instrument."))
+	layoutHint := widget.NewLabel(i18n.T("Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app."))
 	layoutHint.Wrapping = fyne.TextWrapWord
 	demoButton := widget.NewButton("Demo", func() { popup.Hide(); d.demoMenu() })
 	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(container.NewVBox(readoutForm, layoutHint, rangeCheck, form, search, choices, info, demoButton)), d.window)
@@ -463,7 +463,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 12})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 13})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

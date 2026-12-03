@@ -42,21 +42,47 @@ func (r *readout) CreateRenderer() fyne.WidgetRenderer {
 	label.TextSize = 13
 	matrix := canvas.NewRaster(func(w, h int) image.Image { return display.DrawVFD("0", inks[0], w, h) })
 	unit := newUnitChip(r.openUnit)
-	renderer := &readoutRenderer{row: r, bg: bg, label: label, matrix: matrix, unit: unit}
+	hint := canvas.NewText("", color.NRGBA{154, 176, 184, 255})
+	hint.TextSize = 10
+	renderer := &readoutRenderer{row: r, bg: bg, label: label, matrix: matrix, unit: unit, hint: hint}
+	for i := range renderer.cells {
+		renderer.cells[i] = canvas.NewRaster(func(w, h int) image.Image { return display.DrawVFD("-", inks[2], w, h) })
+		renderer.cellLabels[i] = canvas.NewText("", color.NRGBA{154, 176, 184, 255})
+		renderer.cellLabels[i].TextSize = 11
+		renderer.cells[i].Hide()
+		renderer.cellLabels[i].Hide()
+	}
 	return renderer
 }
 
 type readoutRenderer struct {
-	row    *readout
-	bg     *canvas.Rectangle
-	label  *canvas.Text
-	matrix *canvas.Raster
-	unit   *unitChip
-	last   string
+	row        *readout
+	bg         *canvas.Rectangle
+	label      *canvas.Text
+	matrix     *canvas.Raster
+	unit       *unitChip
+	last       string
+	cells      [6]*canvas.Raster
+	cellLabels [6]*canvas.Text
+	hint       *canvas.Text
 }
 
 func (r *readoutRenderer) Layout(size fyne.Size) {
 	r.bg.Resize(size)
+	if r.row.field.Grid {
+		r.label.Move(fyne.NewPos(15, (size.Height-18)/2))
+		r.label.Resize(fyne.NewSize(90, 18))
+		cw := max(float32(1), (size.Width-120)/3)
+		ch := size.Height / 2
+		for i := range r.cells {
+			x, y := float32(108)+float32(i%3)*cw, float32(i/3)*ch
+			r.cellLabels[i].Move(fyne.NewPos(x, y+2))
+			r.cellLabels[i].Resize(fyne.NewSize(cw-8, 14))
+			r.cells[i].Move(fyne.NewPos(x, y+17))
+			r.cells[i].Resize(fyne.NewSize(cw-12, max(float32(1), ch-20)))
+		}
+		return
+	}
 	labelWidth := float32(108)
 	if size.Width < 600 {
 		labelWidth = 86
@@ -76,14 +102,52 @@ func (r *readoutRenderer) Layout(size fyne.Size) {
 	r.label.Resize(fyne.NewSize(labelWidth-22, r.label.MinSize().Height))
 	r.unit.Move(fyne.NewPos(size.Width-unitWidth-12, 7))
 	r.unit.Resize(fyne.NewSize(unitWidth, size.Height-14))
+	bottom := float32(0)
+	if r.row.field.Hint != "" {
+		bottom = 16
+	}
+	r.hint.Move(fyne.NewPos(labelWidth, size.Height-16))
+	r.hint.Resize(fyne.NewSize(max(float32(1), size.Width-labelWidth-12), 14))
 	r.matrix.Move(fyne.NewPos(labelWidth, 5))
-	r.matrix.Resize(fyne.NewSize(max(1, size.Width-labelWidth-unitWidth-24), max(1, size.Height-10)))
+	r.matrix.Resize(fyne.NewSize(max(1, size.Width-labelWidth-unitWidth-24), max(1, size.Height-10-bottom)))
 }
 func (r *readoutRenderer) MinSize() fyne.Size { return fyne.NewSize(440, 66) }
 func (r *readoutRenderer) Refresh() {
 	field := r.row.field
+	r.hint.Text = field.Hint
+	r.hint.Refresh()
+	if field.Hint != "" && !field.Grid {
+		r.hint.Show()
+	} else {
+		r.hint.Hide()
+	}
 	r.label.Text = field.Label
 	r.label.Refresh()
+	if field.Grid {
+		r.matrix.Hide()
+		r.unit.Hide()
+	} else {
+		r.matrix.Show()
+		r.unit.Show()
+	}
+	for i := range r.cells {
+		if field.Grid {
+			cell := field.Cells[i]
+			r.cellLabels[i].Text = cell.Label
+			r.cellLabels[i].Refresh()
+			text := cell.Number
+			if cell.Unit != "" {
+				text += " " + cell.Unit
+			}
+			r.cells[i].Generator = func(w, h int) image.Image { return display.DrawVFD(text, inks[2], w, h) }
+			r.cells[i].Show()
+			r.cellLabels[i].Show()
+			r.cells[i].Refresh()
+		} else {
+			r.cells[i].Hide()
+			r.cellLabels[i].Hide()
+		}
+	}
 	if field.Number != r.last {
 		text := field.Number
 		ink := inks[int(field.Role)%len(inks)]
@@ -95,7 +159,11 @@ func (r *readoutRenderer) Refresh() {
 	r.Layout(r.row.Size())
 }
 func (r *readoutRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.bg, r.label, r.matrix, r.unit}
+	objects := []fyne.CanvasObject{r.bg, r.label, r.matrix, r.unit, r.hint}
+	for i := range r.cells {
+		objects = append(objects, r.cellLabels[i], r.cells[i])
+	}
+	return objects
 }
 func (r *readoutRenderer) Destroy() {}
 

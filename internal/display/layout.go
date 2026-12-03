@@ -33,14 +33,21 @@ func (m LayoutMode) Badge() string {
 type MeasSource string
 
 const (
-	MeasPower   MeasSource = "power"
-	MeasMean    MeasSource = "mean"
-	MeasMinimum MeasSource = "minimum"
-	MeasMaximum MeasSource = "maximum"
-	MeasCount   MeasSource = "count"
+	MeasPower      MeasSource = "power"
+	MeasStatistics MeasSource = "statistics"
+	MeasLimits     MeasSource = "limits"
+	MeasRMS        MeasSource = "rms"
+	MeasDB         MeasSource = "db"
+	MeasDBM        MeasSource = "dbm"
+	MeasOffset     MeasSource = "offset"
+	MeasLogging    MeasSource = "logging"
+	MeasMean       MeasSource = "mean"
+	MeasMinimum    MeasSource = "minimum"
+	MeasMaximum    MeasSource = "maximum"
+	MeasCount      MeasSource = "count"
 )
 
-var MeasSources = []MeasSource{MeasPower, MeasMean, MeasMinimum, MeasMaximum, MeasCount}
+var MeasSources = []MeasSource{MeasPower, MeasStatistics, MeasLimits, MeasRMS, MeasDB, MeasDBM, MeasOffset, MeasLogging}
 
 func (s MeasSource) Valid() bool {
 	for _, v := range MeasSources {
@@ -52,6 +59,20 @@ func (s MeasSource) Valid() bool {
 }
 func (s MeasSource) Label() string {
 	switch s {
+	case MeasStatistics:
+		return i18n.T("Statistics")
+	case MeasLimits:
+		return i18n.T("Limits")
+	case MeasRMS:
+		return "AC+DC RMS"
+	case MeasDB:
+		return "dB"
+	case MeasDBM:
+		return "dBm"
+	case MeasOffset:
+		return i18n.T("Offset / relative")
+	case MeasLogging:
+		return i18n.T("Logging")
 	case MeasMean:
 		return i18n.T("Mean")
 	case MeasMinimum:
@@ -104,16 +125,23 @@ func (s MeasSource) Field(value float64, state meter.State) Field {
 }
 
 type DisplayConfig struct {
-	Mode LayoutMode
-	Meas MeasSource
+	Mode    LayoutMode
+	Meas    MeasSource
+	Options MeasOptions
 }
 
 func (c DisplayConfig) Normalized() DisplayConfig {
 	if !c.Mode.Valid() {
 		c.Mode = LayoutAuto
 	}
+	if c.Meas == MeasMean || c.Meas == MeasMinimum || c.Meas == MeasMaximum || c.Meas == MeasCount {
+		c.Meas = MeasStatistics
+	}
 	if !c.Meas.Valid() {
 		c.Meas = MeasPower
+	}
+	if !c.Options.Valid() {
+		c.Options = DefaultMeasOptions()
 	}
 	return c
 }

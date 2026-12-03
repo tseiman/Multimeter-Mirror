@@ -75,5 +75,13 @@
   "Sample count": "Anzahl",
   "Readout layout": "Anzeigezeilen",
   "MEAS source": "MEAS-Quelle",
-  "Manual modes select app rows only. Missing readings show a dash. MEAS requires the matching calculation to be active on the instrument.": "Manuelle Modi wählen nur die App-Zeilen. Fehlende Messwerte erscheinen als Strich. Für MEAS muss die passende Berechnung am Gerät aktiv sein."
+  "Manual modes select app rows only. Missing readings show a dash. MEAS requires the matching calculation to be active on the instrument.": "Manuelle Modi wählen nur die App-Zeilen. Fehlende Messwerte erscheinen als Strich. Für MEAS muss die passende Berechnung am Gerät aktiv sein.",
+  "Statistics": "Statistik",
+  "Limits": "Grenzwerte",
+  "Offset": "Offset",
+  "Logging": "Aufzeichnung",
+  "Assign a DC voltage/current secondary unit.": "Bitte Zweitwert als DC-Spannung oder DC-Strom zuordnen.",
+  "DC voltage and DC current are required.": "DC-Spannung und DC-Strom erforderlich.",
+  "Matching AC and DC components are required.": "Passende AC- und DC-Komponenten erforderlich.",
+  "Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app.": "Manuelle Modi wählen nur die App-Zeilen. Fehlende Werte erscheinen als Strich. MEAS berechnet die von der App empfangenen Messwerte."
 }

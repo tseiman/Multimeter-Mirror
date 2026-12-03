@@ -208,7 +208,7 @@ func TestManualLayoutSettingsAndPersistence(t *testing.T) {
 						if option == "Man 3" {
 							layoutSelect = control
 						}
-						if option == display.MeasMean.Label() {
+						if option == display.MeasStatistics.Label() {
 							measSelect = control
 						}
 					}
@@ -234,14 +234,14 @@ func TestManualLayoutSettingsAndPersistence(t *testing.T) {
 			if measSelect.Disabled() || d.status.Text != "Man 3" || !d.rows[1].Visible() || !d.rows[2].Visible() || d.rows[1].field.Number != "-" {
 				t.Fatal("manual three-row layout incorrect")
 			}
-			measSelect.SetSelected(display.MeasMean.Label())
-			if d.rows[2].field.Number != "-" || d.rows[2].field.Label != display.MeasMean.Label() {
+			measSelect.SetSelected(display.MeasStatistics.Label())
+			if d.rows[2].field.Number != "-" || d.rows[2].field.Label != display.MeasStatistics.Label() {
 				t.Fatal("previous power relabeled as mean")
 			}
 			secondWindow := test.NewWindow(nil)
 			defer secondWindow.Close()
 			restored := newDashboard(application, secondWindow)
-			if config := restored.engine.DisplayConfig(); config.Mode != display.LayoutThree || config.Meas != display.MeasMean {
+			if config := restored.engine.DisplayConfig(); config.Mode != display.LayoutThree || config.Meas != display.MeasStatistics {
 				t.Fatalf("preferences not restored: %+v", config)
 			}
 			layoutSelect.SetSelected("Man 1")
@@ -253,5 +253,41 @@ func TestManualLayoutSettingsAndPersistence(t *testing.T) {
 				t.Fatal("automatic layout not restored")
 			}
 		})
+	}
+}
+
+func TestStatisticsGridRenderer(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	application.Settings().SetTheme(meterTheme{})
+	window := test.NewWindow(nil)
+	defer window.Close()
+	row := newReadout(display.Power, nil)
+	var calculation display.LocalMeas
+	var field display.Field
+	for _, value := range []float64{.001, .002, .003} {
+		field = calculation.Evaluate(display.RawReading{Primary: value, State: meter.State{Function: "VOLT"}}, display.DisplayConfig{Mode: display.LayoutThree, Meas: display.MeasStatistics})
+	}
+	window.SetContent(row)
+	window.Resize(fyne.NewSize(984, 100))
+	row.Set(field)
+	renderer := test.WidgetRenderer(row).(*readoutRenderer)
+	if renderer.matrix.Visible() || renderer.unit.Visible() {
+		t.Fatal("scalar display visible over statistics")
+	}
+	for i := range renderer.cells {
+		if !renderer.cells[i].Visible() || renderer.cellLabels[i].Text == "" {
+			t.Fatal("statistics cell missing")
+		}
+	}
+	if path := os.Getenv("HMC_STATS_PREVIEW"); path != "" {
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, window.Canvas().Capture()); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

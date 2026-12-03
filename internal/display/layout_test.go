@@ -144,65 +144,28 @@ func nextReading(t *testing.T, output <-chan Snapshot) Snapshot {
 	}
 }
 func TestManualReadPlans(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		mode   LayoutMode
-		source MeasSource
-		calc   string
-		active bool
-		fields int
-		query  string
-	}{
-		{"one suppresses extra queries", LayoutOne, MeasPower, "POW", true, 1, ""},
-		{"two reads second only", LayoutTwo, MeasPower, "POW", true, 2, ""},
-		{"three reads power", LayoutThree, MeasPower, "POW", true, 3, "CALC:POW?"},
-		{"three reads mean", LayoutThree, MeasMean, "AVER", true, 3, "CALC:AVER:AVER?"},
-		{"three reads minimum", LayoutThree, MeasMinimum, "AVER", true, 3, "CALC:AVER:MIN?"},
-		{"three reads maximum", LayoutThree, MeasMaximum, "AVER", true, 3, "CALC:AVER:MAX?"},
-		{"three reads count", LayoutThree, MeasCount, "AVER", true, 3, "CALC:AVER:COUN?"},
-		{"inactive math omitted", LayoutThree, MeasPower, "POW", false, 2, ""},
-		{"wrong math omitted", LayoutThree, MeasMean, "POW", true, 2, ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			mathReply := "0.12"
-			if tc.source == MeasCount {
-				mathReply = "12"
-			}
-			_, s, output := testManualEngine(t, DisplayConfig{Mode: tc.mode, Meas: tc.source}, tc.calc, tc.active, "0.02", mathReply)
+	for _, mode := range []LayoutMode{LayoutOne, LayoutTwo, LayoutThree} {
+		for _, source := range []MeasSource{MeasPower, MeasStatistics} {
+			_, server, output := testManualEngine(t, DisplayConfig{Mode: mode, Meas: source}, "NULL", false, "0.02", "-1")
 			snapshot := nextReading(t, output)
-			if len(snapshot.Fields) != tc.fields {
-				t.Fatalf("fields: %+v", snapshot.Fields)
+			if len(snapshot.Fields) != int(mode) {
+				t.Fatalf("wrong row count: %+v", snapshot.Fields)
 			}
-			if tc.mode == LayoutOne && s.count("FETC2?") != 0 {
+			if mode == LayoutOne && server.count("FETC2?") != 0 {
 				t.Fatal("secondary polled in one-line mode")
 			}
-			if tc.query != "" {
-				third := snapshot.Fields[2]
-				expectedUnit := "mV DC"
-				if tc.source == MeasPower {
-					expectedUnit = "mW"
-				}
-				if tc.source == MeasCount {
-					expectedUnit = ""
-					if third.Number != "12" {
-						t.Fatal(third)
-					}
-				}
-				if third.Unit != expectedUnit || third.Label != tc.source.Label() {
-					t.Fatalf("wrong math meaning: %+v", third)
+			for _, query := range []string{"CALC:POW?", "CALC:AVER:AVER?", "CALC:AVER:MIN?", "CALC:AVER:MAX?", "CALC:AVER:COUN?"} {
+				if server.count(query) != 0 {
+					t.Fatalf("local calculation queried hardware: %s", query)
 				}
 			}
-			if tc.query != "" && s.count(tc.query) == 0 {
-				t.Fatal("math was not retrieved")
+			if mode == LayoutThree && source == MeasStatistics {
+				field := snapshot.Fields[2]
+				if !field.Grid || field.Cells[0].Number != "6.00000" || field.Cells[3].Number != "1" {
+					t.Fatalf("local statistics missing: %+v", field)
+				}
 			}
-			if tc.query == "" && s.count("CALC:POW?") != 0 {
-				t.Fatal("unrequested power read")
-			}
-			fields := LayoutFields(snapshot.Fields, DisplayConfig{Mode: tc.mode, Meas: tc.source}, SecondaryMeaning{})
-			if tc.mode == LayoutThree && tc.fields == 2 && fields[2].Number != "-" {
-				t.Fatal("missing math not a dash")
-			}
-		})
+		}
 	}
 }
 func TestMissingOptionalReplyKeepsPrimaryAliveAndBacksOff(t *testing.T) {
@@ -235,8 +198,8 @@ func TestMissingMathReplyLeavesSecondAndPrimaryLive(t *testing.T) {
 			t.Fatalf("bad missing math: %+v", fields)
 		}
 	}
-	if s.count("CALC:POW?") != 1 {
-		t.Fatal("failed math query was not backed off")
+	if s.count("CALC:POW?") != 0 {
+		t.Fatal("local power must not query device math")
 	}
 }
 
@@ -264,5 +227,13 @@ func TestLateOptionalReplyCannotBecomePrimaryReading(t *testing.T) {
 	}
 	if err := <-done; err == nil {
 		t.Fatal("late response was accepted on a discarded stream")
+	}
+}
+
+func TestZeroPowerIsAValidReading(t *testing.T) {
+	var calculation LocalMeas
+	field := calculation.Evaluate(RawReading{Primary: 0, Secondary: .2, HasSecondary: true, State: meter.State{Function: "VOLT"}, Meaning: SecondaryMeaning{Unit: "A", Signal: "DC"}}, DisplayConfig{Mode: LayoutThree, Meas: MeasPower})
+	if field.Number != "0.00000" || field.Unit != "W" {
+		t.Fatalf("zero power treated as unavailable: %+v", field)
 	}
 }

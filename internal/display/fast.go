@@ -39,6 +39,7 @@ type Snapshot struct {
 	Rate                                float64
 	Range                               RangeReading
 	MeasSource                          MeasSource
+	PrimaryUnit                         string
 	measurement                         measurementSignature
 }
 type Engine struct {
@@ -57,12 +58,14 @@ type Engine struct {
 	showRange                        bool
 	capturing                        atomic.Bool
 	displayConfig                    DisplayConfig
+	mathMu                           sync.Mutex
+	localMeas                        LocalMeas
 	optionalUntil                    map[string]time.Time
 	optionalTimeout, optionalBackoff time.Duration
 }
 
 func NewEngine(update func(Snapshot)) *Engine {
-	return &Engine{demoMode: DemoPower, update: update, secondaryDial: meter.Dial, primaryDial: meter.Dial, retryDelay: 3 * time.Second, displayConfig: DisplayConfig{Meas: MeasPower}, optionalUntil: make(map[string]time.Time), optionalTimeout: 700 * time.Millisecond, optionalBackoff: 10 * time.Second}
+	return &Engine{demoMode: DemoPower, update: update, secondaryDial: meter.Dial, primaryDial: meter.Dial, retryDelay: 3 * time.Second, displayConfig: (DisplayConfig{Meas: MeasPower}).Normalized(), optionalUntil: make(map[string]time.Time), optionalTimeout: 700 * time.Millisecond, optionalBackoff: 10 * time.Second}
 }
 func (e *Engine) Stop() {
 	e.epoch.Add(1)
@@ -80,6 +83,9 @@ func (e *Engine) Stop() {
 	e.address = ""
 	e.isDemo = false
 	e.optionalUntil = make(map[string]time.Time)
+	e.mathMu.Lock()
+	e.localMeas.Reset()
+	e.mathMu.Unlock()
 }
 func (e *Engine) SetRangeVisible(value bool) { e.mu.Lock(); e.showRange = value; e.mu.Unlock() }
 func (e *Engine) rangeVisible() bool         { e.mu.Lock(); defer e.mu.Unlock(); return e.showRange }
@@ -371,8 +377,13 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 			source = MeasPower
 		}
 		snap.MeasSource = source
+		snap.PrimaryUnit = BaseUnit(state)
+		second, available := secondary.get()
 		// Publish the primary sample even if an optional request times out.
 		optionalFailure := func(err error) error {
+			if config.Mode == LayoutThree {
+				fields = append(fields, e.evaluateMeas(RawReading{Primary: value, State: state, Meaning: meaning, At: time.Now()}, config))
+			}
 			snap.Fields = fields
 			snap.Meaning = meaning
 			snap.SecondaryAvailable = false
@@ -389,7 +400,6 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 			e.publish(ctx, *snap)
 			return err
 		}
-		second, available := secondary.get()
 		if config.Mode == LayoutOne {
 			available = false
 		}
@@ -402,7 +412,10 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 		if available {
 			fields = append(fields, SecondField(second, meaning))
 		}
-		if config.Mode == LayoutAuto || config.Mode == LayoutThree {
+		if config.Mode == LayoutThree {
+			fields = append(fields, e.evaluateMeas(RawReading{Primary: value, Secondary: second, HasSecondary: available, State: state, Meaning: meaning, At: time.Now()}, config))
+		}
+		if config.Mode == LayoutAuto {
 			if query := source.Query(state); query != "" {
 				mathValue, ok, err := e.readOptional(ctx, c, query)
 				if err != nil {
@@ -469,14 +482,17 @@ func (e *Engine) Demo() {
 			if available {
 				fields = append(fields, SecondField(current, meaning))
 			}
-			if mode == DemoPower && (e.DisplayConfig().Mode != LayoutThree || e.DisplayConfig().Meas == MeasPower) {
+			config := e.DisplayConfig()
+			if config.Mode == LayoutThree {
+				fields = append(fields, e.evaluateMeas(RawReading{Primary: value, Secondary: current, HasSecondary: available, State: state, Meaning: meaning, At: time.Now()}, config))
+			} else if mode == DemoPower {
 				fields = append(fields, PowerField(voltage*current))
 			}
 			rangeReading := RangeReading{}
 			if e.rangeVisible() {
 				rangeReading = MakeRange(value, state)
 			}
-			e.publish(ctx, Snapshot{Fields: fields, MeasSource: MeasPower, Connected: true, Demo: true, SecondaryAvailable: available, Meaning: meaning, Identity: i18n.T("Local demo · no instrument connection"), Status: "DEMO", Updated: time.Now(), Rate: 20, Range: rangeReading})
+			e.publish(ctx, Snapshot{Fields: fields, PrimaryUnit: BaseUnit(state), MeasSource: e.DisplayConfig().Meas, Connected: true, Demo: true, SecondaryAvailable: available, Meaning: meaning, Identity: i18n.T("Local demo · no instrument connection"), Status: "DEMO", Updated: time.Now(), Rate: 20, Range: rangeReading})
 			if !pause(ctx, 50*time.Millisecond) {
 				return
 			}

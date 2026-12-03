@@ -21,27 +21,37 @@ corresponds to approximately 502 Hz. Both responses are read over the existing p
 The secondary unit remains explicitly assigned by the user. This observation does not establish
 identical behavior for other measurement combinations.
 
+## Front-panel power can be unavailable through SCPI
+
+A read-only check on December 2, 2026, with firmware 01.400 and front-panel power enabled,
+returned the following responses:
+
+| Query | Response |
+| --- | --- |
+| `SENS:FUNC?` | `"VOLT"` |
+| `CALC:FUNC?` | `NULL` |
+| `CALC:STAT?` | `0` |
+| `FETC?` | `4.51907841E-03` |
+| `FETC2?` | `2.75230991E-06` |
+| `CALC:POW?` | `-1` |
+
+The front panel simultaneously showed DC voltage, DC current, and a rounded power reading.
+The instrument nevertheless reported its documented power-unavailable sentinel. The app must not
+turn this sentinel into zero or claim that a calculated product is a retrieved instrument reading.
+This observation establishes a mismatch between front-panel display and SCPI availability; it does
+not establish its firmware-level cause. No settings were changed during the check.
+
 ## Manual readout queries
 
 Manual layouts use `FETC?` for the primary reading. Man 1 omits secondary and math queries.
 Man 2/3 request `FETC2?` on the same connection. No `FETC3?` is assumed, and `MEAS?` remains
 forbidden because it can initiate or configure measurements rather than just retrieve a result.
 
-Man 3 uses an explicitly selected source:
+Man 3 calculates its explicitly selected MEAS source locally from received readings; it does not query device math results.
 
-| Source | Query | Required current calculation | Meaning |
-| --- | --- | --- | --- |
-| Power | `CALC:POW?` | Active `POW`, DC voltage/current pair | Watts; the documented unavailable sentinel `-1` is omitted |
-| Mean | `CALC:AVER:AVER?` | Active `AVER` | Primary measurement units |
-| Minimum | `CALC:AVER:MIN?` | Active `AVER` | Primary measurement units |
-| Maximum | `CALC:AVER:MAX?` | Active `AVER` | Primary measurement units |
-| Sample count | `CALC:AVER:COUN?` | Active `AVER` | Dimensionless integer |
+Power requires a DC voltage/current pair with the secondary unit and DC signal explicitly assigned. It uses `U × I` (with optional wire loss `I²R` in the calculation model). An unspecified AC/DC signal leaves the result unavailable rather than guessing.
 
-These are query-only commands documented in the manufacturer's
-[SCPI programmer's manual, mathematical functions](https://scdn.rohde-schwarz.com/ur/pws/dl_downloads/dl_common_library/dl_manuals/gb_1/previous_45/h/hmc8012_1/HMC8012_SCPI_ProgrammersManual_en_01.pdf).
-Statistics are not reset, started, or configured by the application. This single-row selection
-is not a reproduction of the instrument's entire statistics panel. Other MEAS functions such as
-dB/dBm and limits are not mapped to an arbitrary numeric result.
+Statistics displays Min, Max, Mean, Count, sample standard deviation (`n−1`), and peak-to-peak together. It accumulates valid primary samples received by the app, excluding invalid/overrange readings. Statistics starts fresh when the primary function changes or the session restarts. These samples and their time span can differ from the instrument's internal statistics; repeated polls are counted as received samples. No instrument statistics or settings are reset.
 
 Auto retains the optional secondary connection except for the proven AC-voltage/frequency combination.
 A missing reply does not prove that no secondary function is configured. Manual rows are stable and

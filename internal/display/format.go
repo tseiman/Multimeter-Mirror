@@ -83,10 +83,15 @@ func Engineering(value float64, unit string) (string, string) {
 	return NumberText(value / math.Pow10(exponent)), prefix + unit
 }
 
+type Cell struct{ Label, Number, Unit string }
+
 type Field struct {
-	Role                Role
-	Label, Number, Unit string
-	Unknown, Manual     bool
+	Cells                [6]Cell
+	Grid, Local, Warning bool
+	Hint                 string
+	Role                 Role
+	Label, Number, Unit  string
+	Unknown, Manual      bool
 }
 
 func MainField(value float64, state meter.State) Field {
