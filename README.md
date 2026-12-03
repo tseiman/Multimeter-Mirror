@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.15 / Build 18**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.16 / Build 19**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.16 --build 19
+python3 scripts/version.py 0.3.17 --build 20
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.

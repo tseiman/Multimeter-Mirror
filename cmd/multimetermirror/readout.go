@@ -41,12 +41,14 @@ func (r *readout) CreateRenderer() fyne.WidgetRenderer {
 	label := canvas.NewText("", color.NRGBA{154, 176, 184, 255})
 	label.TextSize = 13
 	matrix := canvas.NewRaster(func(w, h int) image.Image { return display.DrawVFD("0", inks[0], w, h) })
+	matrix.ScaleMode = canvas.ImageScalePixels
 	unit := newUnitChip(r.openUnit)
 	hint := canvas.NewText("", color.NRGBA{154, 176, 184, 255})
 	hint.TextSize = 10
 	renderer := &readoutRenderer{row: r, bg: bg, label: label, matrix: matrix, unit: unit, hint: hint}
 	for i := range renderer.cells {
 		renderer.cells[i] = canvas.NewRaster(func(w, h int) image.Image { return display.DrawVFD("-", inks[2], w, h) })
+		renderer.cells[i].ScaleMode = canvas.ImageScalePixels
 		renderer.cellLabels[i] = canvas.NewText("", color.NRGBA{154, 176, 184, 255})
 		renderer.cellLabels[i].TextSize = 11
 		renderer.cells[i].Hide()

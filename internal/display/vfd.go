@@ -171,7 +171,8 @@ func drawLegacyVFD(text string, ink color.NRGBA, width, height int) *image.RGBA 
 
 // VFDPitch is a display-wide physical-pixel pitch, independent of text size.
 // Font sizes change the number of illuminated cells, never the cell size.
-const VFDPitch = 2.25
+const VFDPitch = 3
+const vfdDotSize = 2
 
 var outlineOnce sync.Once
 var outlineFont *opentype.Font
@@ -209,32 +210,25 @@ func DrawVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
 	} else {
 		drawer.DrawString(text)
 	}
-	cols, rows := int(math.Ceil(float64(width)/VFDPitch)), int(math.Ceil(float64(height)/VFDPitch))
-	cells := make([]float64, cols*rows)
-	for cy := 0; cy < rows; cy++ {
-		for cx := 0; cx < cols; cx++ {
-			x, y := (float64(cx)+.5)*VFDPitch, (float64(cy)+.5)*VFDPitch
-			total := 0.0
-			for _, offset := range [][2]float64{{0, 0}, {-.5, 0}, {.5, 0}, {0, -.5}, {0, .5}} {
-				total += float64(mask.AlphaAt(int(x+offset[0]), int(y+offset[1])).A) / 255
-			}
-			cells[cy*cols+cx] = total / 5
-		}
-	}
+	// Use whole physical pixels for both axes. Fractional pitch produces
+	// alternating dot widths and visible beats against the screen pixel grid.
 	out := image.NewRGBA(mask.Rect)
-	for y := 0; y < height; y++ {
-		cy := int(float64(y) / VFDPitch)
-		dy := math.Abs(float64(y)+.5-(float64(cy)+.5)*VFDPitch) / VFDPitch
-		for x := 0; x < width; x++ {
-			cx := int(float64(x) / VFDPitch)
-			dx := math.Abs(float64(x)+.5-(float64(cx)+.5)*VFDPitch) / VFDPitch
-			d := math.Max(dx, dy)
-			core := math.Min(1, math.Max(0, (.46-d)/.10))
-			halo := math.Max(0, (.55-d)/.20) * .035
-			light := cells[cy*cols+cx]
-			intensity := math.Min(1, (.018+light*.982)*core+light*halo)
-			a := float64(ink.A) * intensity
-			out.SetRGBA(x, y, color.RGBA{uint8(float64(ink.R) * a / 255), uint8(float64(ink.G) * a / 255), uint8(float64(ink.B) * a / 255), uint8(a)})
+	for top := 0; top < height; top += VFDPitch {
+		for left := 0; left < width; left += VFDPitch {
+			total := 0.0
+			for y := 0; y < vfdDotSize; y++ {
+				for x := 0; x < vfdDotSize; x++ {
+					total += float64(mask.AlphaAt(left+x, top+y).A) / 255
+				}
+			}
+			light := total / float64(vfdDotSize*vfdDotSize)
+			a := float64(ink.A) * (.018 + .982*light)
+			dot := color.RGBA{uint8(float64(ink.R) * a / 255), uint8(float64(ink.G) * a / 255), uint8(float64(ink.B) * a / 255), uint8(a)}
+			for y := top; y < min(height, top+vfdDotSize); y++ {
+				for x := left; x < min(width, left+vfdDotSize); x++ {
+					out.SetRGBA(x, y, dot)
+				}
+			}
 		}
 	}
 	return out
