@@ -69,7 +69,7 @@ type settingsSwitchRenderer struct {
 }
 
 func (r *settingsSwitchRenderer) MinSize() fyne.Size {
-	return fyne.NewSize(180, max(float32(44), r.label.MinSize().Height))
+	return fyne.NewSize(140, max(float32(44), r.label.MinSize().Height))
 }
 func (r *settingsSwitchRenderer) Layout(size fyne.Size) {
 	r.label.Move(fyne.NewPos(0, 0))

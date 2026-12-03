@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.23 / Build 26**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.24 / Build 27**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.24 --build 27
+python3 scripts/version.py 0.3.25 --build 28
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -126,7 +126,7 @@ Settings includes **Disconnect when app enters background**, disabled by default
 
 ## Settings
 
-The settings overlay fills the usable screen area, respecting the iPhone notch, rounded corners and home indicator. Display, MEAS, Connection, and Demo stay in top tabs (with an overflow menu on narrow screens). Form labels wrap above their inputs, content scrolls vertically, and OK / Cancel / Reset stay visible at the bottom, including on small iPhones in portrait and landscape. The MEAS tab is enabled only for Man 3; its parameters are edited directly in that section. **OK** applies and saves the draft; **Cancel** (or Escape) discards it. **Reset** loads default values into the draft and requires OK to apply them.
+The settings overlay fills the usable screen area, respecting the iPhone notch, rounded corners and home indicator. Display, MEAS, Connection, and Demo use left-side tabs on iOS, including portrait. Desktop builds keep top tabs. Form labels wrap above their inputs, content scrolls vertically, and OK / Cancel / Reset stay visible at the bottom, including on small iPhones in portrait and landscape. The MEAS tab is enabled only for Man 3; its parameters are edited directly in that section. **OK** applies and saves the draft; **Cancel** (or Escape) discards it. **Reset** loads default values into the draft and requires OK to apply them.
 
 Connect and Disconnect are immediate actions in the Connection section and leave settings open. They do not save an edited address; OK saves it for the next launch. Cancel does not undo an explicit connection action. Demo starts immediately too. Statistics reset and CSV start/stop requests are performed on OK.
 

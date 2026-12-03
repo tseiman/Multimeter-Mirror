@@ -65,7 +65,7 @@ func (d *dashboard) deviceMenu() {
 	s.background.SetChecked(d.app.Preferences().BoolWithFallback("disconnectInBackground", false))
 	s.parameters = container.NewVBox()
 	s.resetStats = newSettingsToggle(i18n.T("Reset app statistics when pressing OK"))
-	s.logAction = widget.NewSelect([]string{i18n.T("No change"), i18n.T("Start local CSV log"), i18n.T("Stop local CSV log")}, nil)
+	s.logAction = widget.NewSelect([]string{i18n.T("No change"), i18n.T("Start"), i18n.T("Stop")}, nil)
 	s.logAction.SetSelected(i18n.T("No change"))
 	s.logForm = newSettingsForm(widget.NewFormItem(i18n.T("CSV recording on OK"), s.logAction))
 	s.source = widget.NewSelect(nil, nil)
@@ -123,7 +123,11 @@ func (d *dashboard) deviceMenu() {
 	)
 	tabSurface := container.NewThemeOverride(s.tabs, d.app.Settings().Theme())
 	tabSurface.SetDeviceIsMobile(false)
-	s.tabs.SetTabLocation(container.TabLocationTop)
+	if d.mobileLayout {
+		s.tabs.SetTabLocation(container.TabLocationLeading)
+	} else {
+		s.tabs.SetTabLocation(container.TabLocationTop)
+	}
 	s.updateMeasEnabled()
 	s.ok = widget.NewButton("OK", s.apply)
 	s.ok.Importance = widget.HighImportance
@@ -233,12 +237,12 @@ func (s *settingsPanel) apply() {
 	}
 	if s.config.Mode == display.LayoutThree && s.config.Meas == display.MeasLogging {
 		switch s.logAction.Selected {
-		case i18n.T("Start local CSV log"):
+		case i18n.T("Start"):
 			if err := d.engine.StartLocalLog(""); err != nil {
 				dialog.ShowError(err, d.window)
 				return
 			}
-		case i18n.T("Stop local CSV log"):
+		case i18n.T("Stop"):
 			path, err := d.engine.StopLocalLog()
 			if err != nil {
 				dialog.ShowError(err, d.window)

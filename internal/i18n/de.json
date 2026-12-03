@@ -132,5 +132,6 @@
   "Local demo starts immediately without an instrument connection.": "Die lokale Demo startet sofort ohne Verbindung zum Messgerät.",
   "Collects samples only while Statistics is selected. Selecting it again starts from zero.": "Sammelt nur Messwerte, solange Statistik ausgewählt ist. Bei erneuter Auswahl beginnt sie bei null.",
   "Format readings using instrument range": "Zahlenformat und Einheit gemäß Gerätebereich",
-  "Choose unit": "Einheit wählen"
+  "Choose unit": "Einheit wählen",
+  "Stop": "Stopp"
 }
