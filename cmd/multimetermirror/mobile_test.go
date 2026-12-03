@@ -449,8 +449,8 @@ func TestRangeFormattingPreferenceUsesOKAndPersists(t *testing.T) {
 func TestIOSSettingsUseSwitches(t *testing.T) {
 	application := test.NewApp()
 	defer application.Quit()
-	control := newPlatformToggle("Example", true)
-	toggle, ok := control.CanvasObject.(*iosSwitch)
+	control := newSettingsToggle("Example")
+	toggle, ok := control.CanvasObject.(*settingsSwitch)
 	if !ok {
 		t.Fatal("iOS control is not a switch")
 	}
@@ -466,8 +466,8 @@ func TestIOSSettingsUseSwitches(t *testing.T) {
 	if !toggle.checked {
 		t.Fatal("programmatic switch value not reflected")
 	}
-	if _, ok := newPlatformToggle("Example", false).CanvasObject.(*widget.Check); !ok {
-		t.Fatal("desktop checkbox changed")
+	if _, ok := newSettingsToggle("Example").CanvasObject.(*settingsSwitch); !ok {
+		t.Fatal("desktop control is not a switch")
 	}
 }
 
@@ -478,8 +478,8 @@ func TestIOSSwitchRendering(t *testing.T) {
 	window := test.NewWindow(nil)
 	defer window.Close()
 	window.Resize(fyne.NewSize(844, 180))
-	first := newPlatformToggle("Zahlenformat und Einheit gemäß Gerätebereich", true)
-	second := newPlatformToggle("Beim Wechsel in den Hintergrund trennen", true)
+	first := newSettingsToggle("Zahlenformat und Einheit gemäß Gerätebereich")
+	second := newSettingsToggle("Beim Wechsel in den Hintergrund trennen")
 	first.SetChecked(true)
 	window.SetContent(container.NewVBox(first, second))
 	if len(test.WidgetRenderer(first).Objects()) != 1 {

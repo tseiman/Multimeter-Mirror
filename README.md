@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.21 / Build 24**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.22 / Build 25**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.22 --build 25
+python3 scripts/version.py 0.3.23 --build 26
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -136,7 +136,7 @@ Enable **Format readings using instrument range** in Settings → Display and co
 
 For the secondary reading, range formatting requires an explicitly assigned, supported voltage/current combination including AC/DC. When available, its queried range determines the prefix, overriding the manual prefix only while this option is enabled. Unknown secondary functions, frequency, level readings and missing range replies keep their existing formatting. No range is inferred from the numeric value. Raw received values remain unchanged for local calculations and CSV logging. Range metadata is polled at most twice per second; ADC rate every two seconds.
 
-On iOS, configuration booleans use switches; desktop builds keep checkboxes. Both edit drafts and persist only on OK.
+Configuration booleans use switches on every platform. They edit drafts and persist only on OK.
 
 ## iOS orientations
 
