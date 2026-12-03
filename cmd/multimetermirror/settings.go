@@ -257,6 +257,7 @@ func (s *settingsPanel) close() {
 	}
 	s.popup.Hide()
 	s.dashboard.settings = nil
+	s.dashboard.apply(s.dashboard.latest)
 }
 
 func (s *settingsPanel) connectionSection() *fyne.Container {

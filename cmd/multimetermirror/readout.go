@@ -66,6 +66,7 @@ type readoutRenderer struct {
 	matrix     *canvas.Raster
 	unit       *unitChip
 	last       string
+	lastCells  [6]display.Cell
 	cells      [6]*canvas.Raster
 	cellLabels [6]*canvas.Text
 	hint       *canvas.Text
@@ -146,35 +147,52 @@ func (r *readoutRenderer) MinSize() fyne.Size {
 }
 func (r *readoutRenderer) Refresh() {
 	field := r.row.field
-	r.hint.Text = field.Hint
-	r.hint.Refresh()
+	if r.hint.Text != field.Hint {
+		r.hint.Text = field.Hint
+		r.hint.Refresh()
+	}
 	if field.Hint != "" && !field.Grid {
 		r.hint.Show()
 	} else {
 		r.hint.Hide()
 	}
-	r.label.Text = field.Label
-	r.label.Refresh()
+	label := field.Label
+	if r.row.portrait && field.Unit != "" && !field.Unknown {
+		label += " (" + field.Unit + ")"
+	}
+	if r.label.Text != label {
+		r.label.Text = label
+		r.label.Refresh()
+	}
 	if field.Grid {
 		r.matrix.Hide()
 		r.unit.Hide()
 	} else {
 		r.matrix.Show()
-		r.unit.Show()
+		if r.row.portrait && !field.Unknown {
+			r.unit.Hide()
+		} else {
+			r.unit.Show()
+		}
 	}
 	for i := range r.cells {
 		if field.Grid {
 			cell := field.Cells[i]
-			r.cellLabels[i].Text = cell.Label
-			r.cellLabels[i].Refresh()
-			text := cell.Number
-			if cell.Unit != "" {
-				text += " " + cell.Unit
+			if cell.Label != r.lastCells[i].Label {
+				r.cellLabels[i].Text = cell.Label
+				r.cellLabels[i].Refresh()
 			}
-			r.cells[i].Generator = func(w, h int) image.Image { return display.DrawVFD(text, inks[2], w, h) }
+			if cell.Number != r.lastCells[i].Number || cell.Unit != r.lastCells[i].Unit {
+				text := cell.Number
+				if cell.Unit != "" {
+					text += " " + cell.Unit
+				}
+				r.cells[i].Generator = func(w, h int) image.Image { return display.DrawVFD(text, inks[2], w, h) }
+				r.cells[i].Refresh()
+			}
+			r.lastCells[i] = cell
 			r.cells[i].Show()
 			r.cellLabels[i].Show()
-			r.cells[i].Refresh()
 		} else {
 			r.cells[i].Hide()
 			r.cellLabels[i].Hide()

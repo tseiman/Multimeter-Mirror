@@ -23,7 +23,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 )
 
-const appVersion = "0.3.26"
+const appVersion = "0.3.27"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -86,13 +86,12 @@ func newDashboardForLayout(application fyne.App, window fyne.Window, mobile bool
 	for _, row := range d.rows {
 		row.mobileLayout = mobile
 	}
-	d.engine = display.NewEngine(func(s display.Snapshot) {
-		fyne.Do(func() {
-			if d.engine.Current(s) {
-				d.apply(s)
-			}
-		})
+	updates := newSnapshotQueue(fyne.Do, func(s display.Snapshot) {
+		if d.engine.Current(s) {
+			d.apply(s)
+		}
 	})
+	d.engine = display.NewEngine(updates.submit)
 	title := canvas.NewText(appName, color.NRGBA{139, 255, 209, 255})
 	title.TextSize = 20
 	title.TextStyle.Bold = true
@@ -158,7 +157,12 @@ func (d *dashboard) startSavedConnection() {
 func (d *dashboard) apply(s display.Snapshot) {
 	d.latest = s
 	if d.settings != nil {
-		d.settings.info.SetText(s.Status + "\n" + s.Identity)
+		info := s.Status + "\n" + s.Identity
+		if d.settings.info.Text != info {
+			d.settings.info.SetText(info)
+		}
+		// Continue polling and local math, but do not repaint a covered dashboard.
+		return
 	}
 	d.rangeBar.Set(s.Range)
 	if s.Connected && !s.Demo && !d.capturing {
@@ -166,9 +170,8 @@ func (d *dashboard) apply(s display.Snapshot) {
 	} else {
 		d.captureButton.Disable()
 	}
-	for _, row := range d.rows {
-		row.Hide()
-	}
+	var visible [3]bool
+	layoutChanged := false
 	config := d.engine.DisplayConfig()
 	rawFields := s.Fields
 	if config.Mode == display.LayoutThree && s.MeasSource != config.Meas {
@@ -182,15 +185,32 @@ func (d *dashboard) apply(s display.Snapshot) {
 	fields := display.LayoutFields(rawFields, config, s.Meaning)
 	for _, field := range fields {
 		if int(field.Role) < len(d.rows) {
-			d.rows[field.Role].Set(field)
-			d.rows[field.Role].Show()
+			row := d.rows[field.Role]
+			if row.field.Grid != field.Grid {
+				layoutChanged = true
+			}
+			row.Set(field)
+			visible[field.Role] = true
 		}
 	}
 	if len(fields) == 0 {
 		d.rows[0].Set(display.Field{Role: display.Main, Label: i18n.T("Reading"), Number: "-", Unit: ""})
-		d.rows[0].Show()
+		visible[0] = true
 	}
-	d.status.SetText(config.Mode.Badge())
+	for index, row := range d.rows {
+		if visible[index] != row.Visible() {
+			layoutChanged = true
+			if visible[index] {
+				row.Show()
+			} else {
+				row.Hide()
+			}
+		}
+	}
+	if d.status.Text != config.Mode.Badge() {
+		d.status.SetText(config.Mode.Badge())
+		layoutChanged = true
+	}
 	footer := i18n.T("Read-only display · no instrument settings")
 	if !s.Connected && s.Status != "" {
 		footer = s.Status
@@ -208,8 +228,13 @@ func (d *dashboard) apply(s display.Snapshot) {
 	if s.Error != "" {
 		footer = s.Error
 	}
-	d.footer.SetText(footer + " · v" + appVersion)
-	d.root.Refresh()
+	text := footer + " · v" + appVersion
+	if d.footer.Text != text {
+		d.footer.SetText(text)
+	}
+	if layoutChanged {
+		d.root.Refresh()
+	}
 }
 
 // shutdown is safe to repeat and performs no UI work during teardown.
@@ -352,7 +377,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 29})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 30})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)
