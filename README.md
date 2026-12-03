@@ -5,14 +5,14 @@
 A fast desktop and mobile readout for a multimeter at your workbench. The current implementation
 supports the **Rohde & Schwarz/HAMEG HMC8012** over LAN/SCPI. Other instruments are not implemented yet.
 
-The primary target is **iOS in landscape orientation**, sharing a Go/Fyne codebase with the desktop app.
+The primary target is **iOS**, supporting landscape and portrait orientations while sharing a Go/Fyne codebase with the desktop app.
 The interface uses **German or English according to the device language**, with English as the fallback.
 Restart the app after changing the language. Documentation and code comments are always written in
 English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.20 / Build 23**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.21 / Build 24**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.21 --build 24
+python3 scripts/version.py 0.3.22 --build 25
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -137,3 +137,7 @@ Enable **Format readings using instrument range** in Settings → Display and co
 For the secondary reading, range formatting requires an explicitly assigned, supported voltage/current combination including AC/DC. When available, its queried range determines the prefix, overriding the manual prefix only while this option is enabled. Unknown secondary functions, frequency, level readings and missing range replies keep their existing formatting. No range is inferred from the numeric value. Raw received values remain unchanged for local calculations and CSV logging. Range metadata is polled at most twice per second; ADC rate every two seconds.
 
 On iOS, configuration booleans use switches; desktop builds keep checkboxes. Both edit drafts and persist only on OK.
+
+## iOS orientations
+
+Rotate freely between landscape and upright portrait. In portrait, the existing readout rows and optional primary range bar scale to the screen width and remain centered vertically as one compact block. The title, controls and status remain at the top and bottom. Visible row count still follows Auto / Man 1 / Man 2 / Man 3; portrait does not create additional measurement channels. Settings continue to fill the screen. The desktop layout is unchanged.

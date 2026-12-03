@@ -496,3 +496,62 @@ func TestIOSSwitchRendering(t *testing.T) {
 		}
 	}
 }
+
+func TestIOSPortraitReadoutsCenteredAndRotate(t *testing.T) {
+	previous := i18n.Language()
+	defer i18n.SetLocale(previous)
+	i18n.SetLocale("de")
+	application := test.NewApp()
+	defer application.Quit()
+	application.Settings().SetTheme(meterTheme{})
+	window := test.NewWindow(nil)
+	defer window.Close()
+	window.Resize(fyne.NewSize(390, 844))
+	d := newDashboardForLayout(application, window, true)
+	window.SetContent(d.root)
+	d.setDisplayConfig(display.DisplayConfig{Mode: display.LayoutThree, Meas: display.MeasPower})
+	meaning := display.SecondaryMeaning{Unit: "A", Prefix: "m", Signal: "DC"}
+	state := meter.State{Function: "VOLT", Range: 40, ADC: "SLOW"}
+	d.apply(display.Snapshot{Connected: true, Demo: true, Meaning: meaning, MeasSource: display.MeasPower, Range: display.MakeRange(6.0023, state), Fields: []display.Field{
+		display.MainField(6.0023, state), display.SecondField(.012345, meaning), display.PowerField(.0740984),
+	}})
+	d.setRangeVisible(true)
+	for _, size := range []fyne.Size{fyne.NewSize(390, 844), fyne.NewSize(844, 390), fyne.NewSize(390, 844)} {
+		window.Resize(size)
+		for _, row := range d.rows {
+			if !row.Visible() || row.Size().Height < 25 || row.Size().Width > size.Width {
+				t.Fatalf("invalid mobile readout size: %v", row.Size())
+			}
+			renderer := test.WidgetRenderer(row).(*readoutRenderer)
+			if renderer.matrix.Size().Width < 100 || renderer.unit.Position().X+renderer.unit.Size().Width > row.Size().Width {
+				t.Fatal("portrait measurement clipped")
+			}
+		}
+		if size.Height > size.Width {
+			first, last := d.rows[0], d.rows[2]
+			if first.Position().Y < 150 || last.Position().Y+last.Size().Height > size.Height-150 {
+				t.Fatal("portrait readouts stretched instead of centered")
+			}
+			center := (first.Position().Y + last.Position().Y + last.Size().Height) / 2
+			// Header/footer leave a small, fixed offset from the whole-screen midpoint.
+			if center < size.Height/2-70 || center > size.Height/2+30 {
+				t.Fatalf("readout block not vertically centered: %v", center)
+			}
+		}
+	}
+	if path := os.Getenv("HMC_PORTRAIT_PREVIEW"); path != "" {
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, window.Canvas().Capture()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.deviceMenu()
+	if d.settings.popup.Size() != window.Canvas().Size() {
+		t.Fatal("portrait settings do not fill screen")
+	}
+	d.settings.close()
+}

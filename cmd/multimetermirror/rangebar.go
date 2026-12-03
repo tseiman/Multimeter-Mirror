@@ -16,7 +16,8 @@ import (
 
 type rangeBar struct {
 	widget.BaseWidget
-	reading display.RangeReading
+	reading      display.RangeReading
+	mobileLayout bool
 }
 
 func newRangeBar() *rangeBar { b := &rangeBar{}; b.ExtendBaseWidget(b); return b }
@@ -41,12 +42,22 @@ type rangeRenderer struct {
 }
 
 func (r *rangeRenderer) Layout(size fyne.Size) {
-	r.label.Move(fyne.NewPos(8, (size.Height-r.label.MinSize().Height)/2))
-	r.label.Resize(fyne.NewSize(175, r.label.MinSize().Height))
-	r.track.Move(fyne.NewPos(190, 3))
-	r.track.Resize(fyne.NewSize(max(1, size.Width-198), size.Height-6))
+	scale := float32(1)
+	if r.bar.mobileLayout && size.Width < 600 {
+		scale = size.Width / 844
+	}
+	r.label.TextSize = max(float32(6), 11*scale)
+	r.label.Move(fyne.NewPos(8*scale, (size.Height-r.label.MinSize().Height)/2))
+	r.label.Resize(fyne.NewSize(175*scale, r.label.MinSize().Height))
+	r.track.Move(fyne.NewPos(190*scale, 3*scale))
+	r.track.Resize(fyne.NewSize(max(1, size.Width-198*scale), size.Height-6*scale))
 }
-func (r *rangeRenderer) MinSize() fyne.Size { return fyne.NewSize(440, 32) }
+func (r *rangeRenderer) MinSize() fyne.Size {
+	if r.bar.mobileLayout {
+		return fyne.NewSize(300, 32)
+	}
+	return fyne.NewSize(440, 32)
+}
 func (r *rangeRenderer) Refresh() {
 	reading := r.bar.reading
 	r.label.Text = i18n.T("Range unavailable")

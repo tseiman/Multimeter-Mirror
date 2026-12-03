@@ -14,8 +14,9 @@ var inks = []color.NRGBA{{139, 255, 209, 255}, {255, 210, 119, 255}, {121, 205, 
 
 type readout struct {
 	widget.BaseWidget
-	field    display.Field
-	openUnit func()
+	field        display.Field
+	openUnit     func()
+	mobileLayout bool
 }
 
 func newReadout(role display.Role, open func()) *readout {
@@ -71,49 +72,65 @@ type readoutRenderer struct {
 
 func (r *readoutRenderer) Layout(size fyne.Size) {
 	r.bg.Resize(size)
+	scale := float32(1)
+	if r.row.mobileLayout && size.Width < 600 {
+		scale = size.Width / 844
+	}
+	r.bg.CornerRadius = 12 * scale
+	r.unit.scale = scale
+	r.label.TextSize = max(float32(8), 13*scale)
+	r.hint.TextSize = max(float32(6), 10*scale)
 	if r.row.field.Grid {
-		r.label.Move(fyne.NewPos(15, (size.Height-18)/2))
-		r.label.Resize(fyne.NewSize(90, 18))
-		cw := max(float32(1), (size.Width-120)/3)
+		r.label.Move(fyne.NewPos(15*scale, (size.Height-18*scale)/2))
+		r.label.Resize(fyne.NewSize(90*scale, 18*scale))
+		cw := max(float32(1), (size.Width-120*scale)/3)
 		ch := size.Height / 2
 		for i := range r.cells {
-			x, y := float32(108)+float32(i%3)*cw, float32(i/3)*ch
-			r.cellLabels[i].Move(fyne.NewPos(x, y+2))
-			r.cellLabels[i].Resize(fyne.NewSize(cw-8, 14))
-			r.cells[i].Move(fyne.NewPos(x, y+17))
-			r.cells[i].Resize(fyne.NewSize(cw-12, max(float32(1), ch-20)))
+			x, y := 108*scale+float32(i%3)*cw, float32(i/3)*ch
+			r.cellLabels[i].TextSize = max(float32(6), 11*scale)
+			r.cellLabels[i].Move(fyne.NewPos(x, y+2*scale))
+			r.cellLabels[i].Resize(fyne.NewSize(cw-8*scale, 14*scale))
+			r.cells[i].Move(fyne.NewPos(x, y+17*scale))
+			r.cells[i].Resize(fyne.NewSize(cw-12*scale, max(float32(1), ch-20*scale)))
 		}
 		return
 	}
 	labelWidth := float32(108)
-	if size.Width < 600 {
+	if size.Width < 600 && !r.row.mobileLayout {
 		labelWidth = 86
 	}
 	unitWidth := float32(124)
-	if size.Width < 600 {
+	if size.Width < 600 && !r.row.mobileLayout {
 		unitWidth = 94
 	}
-	r.label.TextSize = 13
-	if size.Height < 75 {
+	labelWidth *= scale
+	unitWidth *= scale
+	r.label.TextSize = max(float32(8), 13*scale)
+	if size.Height < 75 && !r.row.mobileLayout {
 		r.label.TextSize = 11
 	}
-	if r.label.MinSize().Width > labelWidth-22 {
-		r.label.TextSize *= (labelWidth - 22) / r.label.MinSize().Width
+	if r.label.MinSize().Width > labelWidth-22*scale {
+		r.label.TextSize *= (labelWidth - 22*scale) / r.label.MinSize().Width
 	}
-	r.label.Move(fyne.NewPos(15, (size.Height-r.label.MinSize().Height)/2))
-	r.label.Resize(fyne.NewSize(labelWidth-22, r.label.MinSize().Height))
-	r.unit.Move(fyne.NewPos(size.Width-unitWidth-12, 7))
-	r.unit.Resize(fyne.NewSize(unitWidth, size.Height-14))
+	r.label.Move(fyne.NewPos(15*scale, (size.Height-r.label.MinSize().Height)/2))
+	r.label.Resize(fyne.NewSize(labelWidth-22*scale, r.label.MinSize().Height))
+	r.unit.Move(fyne.NewPos(size.Width-unitWidth-12*scale, 7*scale))
+	r.unit.Resize(fyne.NewSize(unitWidth, size.Height-14*scale))
 	bottom := float32(0)
 	if r.row.field.Hint != "" {
-		bottom = 16
+		bottom = 16 * scale
 	}
-	r.hint.Move(fyne.NewPos(labelWidth, size.Height-16))
-	r.hint.Resize(fyne.NewSize(max(float32(1), size.Width-labelWidth-12), 14))
-	r.matrix.Move(fyne.NewPos(labelWidth, 5))
-	r.matrix.Resize(fyne.NewSize(max(1, size.Width-labelWidth-unitWidth-24), max(1, size.Height-10-bottom)))
+	r.hint.Move(fyne.NewPos(labelWidth, size.Height-16*scale))
+	r.hint.Resize(fyne.NewSize(max(float32(1), size.Width-labelWidth-12*scale), 14*scale))
+	r.matrix.Move(fyne.NewPos(labelWidth, 5*scale))
+	r.matrix.Resize(fyne.NewSize(max(1, size.Width-labelWidth-unitWidth-24*scale), max(1, size.Height-10*scale-bottom)))
 }
-func (r *readoutRenderer) MinSize() fyne.Size { return fyne.NewSize(440, 66) }
+func (r *readoutRenderer) MinSize() fyne.Size {
+	if r.row.mobileLayout {
+		return fyne.NewSize(300, 30)
+	}
+	return fyne.NewSize(440, 66)
+}
 func (r *readoutRenderer) Refresh() {
 	field := r.row.field
 	r.hint.Text = field.Hint
@@ -175,6 +192,7 @@ func (r *readoutRenderer) Destroy() {}
 type unitChip struct {
 	widget.BaseWidget
 	text                       string
+	scale                      float32
 	editable, unknown, focused bool
 	tap                        func()
 }
@@ -222,9 +240,14 @@ type unitRenderer struct {
 
 func (r *unitRenderer) Layout(size fyne.Size) {
 	r.bg.Resize(size)
-	r.text.TextSize = 26
+	scale := r.chip.scale
+	if scale <= 0 {
+		scale = 1
+	}
+	r.bg.CornerRadius = 12 * scale
+	r.text.TextSize = 26 * scale
 	if r.chip.unknown {
-		r.text.TextSize = 36
+		r.text.TextSize = 36 * scale
 	}
 	if r.text.MinSize().Width > size.Width-8 {
 		r.text.TextSize *= (size.Width - 8) / r.text.MinSize().Width
@@ -257,18 +280,41 @@ func (r *unitRenderer) Refresh() {
 func (r *unitRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.text} }
 func (r *unitRenderer) Destroy()                     {}
 
-type rowsLayout struct{}
+type rowsLayout struct{ mobile bool }
 
-func (rowsLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+func (l rowsLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 	height := float32(0)
 	for _, o := range objects {
 		if o.Visible() {
 			height += o.MinSize().Height + 8
 		}
 	}
-	return fyne.NewSize(440, max(0, height-8))
+	width := float32(440)
+	if l.mobile {
+		width = 300
+	}
+	return fyne.NewSize(width, max(0, height-8))
 }
-func (rowsLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+func (l rowsLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	scale, offset := float32(1), float32(0)
+	if l.mobile && size.Height > size.Width {
+		scale = size.Width / 844
+		base := float32(0)
+		count := 0
+		for _, object := range objects {
+			if object.Visible() {
+				count++
+				if _, ok := object.(*rangeBar); ok {
+					base += 32
+				} else {
+					base += 92
+				}
+			}
+		}
+		blockHeight := (base + float32(max(0, count-1))*8) * scale
+		offset = max(float32(0), (size.Height-blockHeight)/2)
+		size.Height = min(size.Height, blockHeight)
+	}
 	count, rows := 0, 0
 	fixed := float32(0)
 	for _, o := range objects {
@@ -277,7 +323,7 @@ func (rowsLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 		}
 		count++
 		if _, ok := o.(*rangeBar); ok {
-			fixed += o.MinSize().Height
+			fixed += o.MinSize().Height * scale
 		} else {
 			rows++
 		}
@@ -285,18 +331,18 @@ func (rowsLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 	if rows == 0 {
 		return
 	}
-	height := (size.Height - fixed - float32(max(0, count-1))*8) / float32(rows)
-	y := float32(0)
+	height := (size.Height - fixed - float32(max(0, count-1))*8*scale) / float32(rows)
+	y := offset
 	for _, o := range objects {
 		if !o.Visible() {
 			continue
 		}
 		h := height
 		if _, ok := o.(*rangeBar); ok {
-			h = o.MinSize().Height
+			h = o.MinSize().Height * scale
 		}
 		o.Move(fyne.NewPos(0, y))
 		o.Resize(fyne.NewSize(size.Width, h))
-		y += h + 8
+		y += h + 8*scale
 	}
 }

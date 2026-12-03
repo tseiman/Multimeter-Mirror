@@ -23,7 +23,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 )
 
-const appVersion = "0.3.20"
+const appVersion = "0.3.21"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -65,17 +65,27 @@ type dashboard struct {
 	captureButton  *widget.Button
 	capturing      bool
 	settings       *settingsPanel
+	mobileLayout   bool
 }
 
 func newDashboard(application fyne.App, window fyne.Window) *dashboard {
+	return newDashboardForLayout(application, window, runtime.GOOS == "ios")
+}
+
+func newDashboardForLayout(application fyne.App, window fyne.Window, mobile bool) *dashboard {
 	d := &dashboard{app: application, window: window, status: widget.NewLabel(i18n.T("Disconnected")), footer: widget.NewLabel(i18n.T("Read-only display · no instrument settings"))}
+	d.mobileLayout = mobile
 	d.rangeBar = newRangeBar()
+	d.rangeBar.mobileLayout = mobile
 	d.rangeBar.Hide()
 	d.rows[0] = newReadout(display.Main, nil)
 	d.rows[1] = newReadout(display.Secondary, d.unitMenu)
 	d.rows[1].Hide()
 	d.rows[2] = newReadout(display.Power, d.measMenu)
 	d.rows[2].Hide()
+	for _, row := range d.rows {
+		row.mobileLayout = mobile
+	}
 	d.engine = display.NewEngine(func(s display.Snapshot) {
 		fyne.Do(func() {
 			if d.engine.Current(s) {
@@ -99,11 +109,14 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 			}
 		}
 	})
-	if application.Driver().Device().IsMobile() {
+	if mobile || application.Driver().Device().IsMobile() {
 		full.Hide()
 	}
 	header := container.NewBorder(nil, nil, title, container.NewHBox(d.status, d.captureButton, connect, full), layout.NewSpacer())
-	rows := container.New(rowsLayout{}, d.rows[0], d.rangeBar, d.rows[1], d.rows[2])
+	if mobile {
+		header = container.New(mobileHeaderLayout{title: title}, title, container.NewHBox(d.status, d.captureButton, connect))
+	}
+	rows := container.New(rowsLayout{mobile: mobile}, d.rows[0], d.rangeBar, d.rows[1], d.rows[2])
 	d.footer.TextStyle = fyne.TextStyle{Italic: true}
 	d.root = container.NewPadded(container.NewBorder(header, d.footer, nil, nil, rows))
 	d.engine.SetDisplayConfig(display.DisplayConfig{Mode: display.LayoutMode(application.Preferences().Int("layoutMode")), FormatByRange: application.Preferences().BoolWithFallback("formatByRange", true), Meas: display.MeasSource(application.Preferences().StringWithFallback("measSource", string(display.MeasPower))), Options: loadMeasOptions(application.Preferences().String("measOptions"))})
@@ -338,7 +351,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 23})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 24})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

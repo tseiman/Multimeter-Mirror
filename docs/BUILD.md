@@ -39,7 +39,7 @@ Certificates and credentials must not be committed.
 Requirements: macOS, full Xcode with an iOS SDK compatible with the device, Go, and Python 3.
 The Xcode build script searches for Go in PATH, falling back to `/usr/local/go/bin/go`.
 When using Homebrew Go, make its installation directory available to Xcode.
-The current deployment target is iOS 15 or newer. The app runs in landscape orientation only.
+The current deployment target is iOS 15 or newer. The app supports landscape and upright portrait orientations on iPhone and iPad. Portrait centers a width-scaled readout block.
 
 The Xcode project is `MultimeterMirror.xcodeproj`; its scheme and target are `MultimeterMirror`.
 The bundle ID is `de.mdnetwork.ts.multimetermirror`.
