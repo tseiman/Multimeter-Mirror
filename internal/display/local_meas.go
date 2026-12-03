@@ -90,6 +90,7 @@ func (s *localStatistics) add(x float64, limit int) {
 
 type LocalMeas struct {
 	stats             localStatistics
+	statisticsActive  bool
 	key               string
 	limit             int
 	logFile           *os.File
@@ -100,8 +101,13 @@ type LocalMeas struct {
 }
 
 func (m *LocalMeas) ResetStatistics() { m.stats = localStatistics{} }
-func (m *LocalMeas) Reset()           { m.StopLog(); m.stats = localStatistics{}; m.key = "" }
-func (m *LocalMeas) Logging() bool    { return m.logFile != nil }
+func (m *LocalMeas) Reset() {
+	m.StopLog()
+	m.stats = localStatistics{}
+	m.statisticsActive = false
+	m.key = ""
+}
+func (m *LocalMeas) Logging() bool { return m.logFile != nil }
 func (m *LocalMeas) StartLog(dir string) error {
 	if err := m.StopLog(); err != nil {
 		return err
@@ -213,7 +219,14 @@ func (m *LocalMeas) Evaluate(r RawReading, c DisplayConfig) Field {
 		m.key = key
 		m.limit = o.StatsLimit
 	}
-	m.stats.add(r.Primary, o.StatsLimit)
+	active := c.Mode == LayoutThree && c.Meas == MeasStatistics
+	if active != m.statisticsActive {
+		m.ResetStatistics()
+		m.statisticsActive = active
+	}
+	if active {
+		m.stats.add(r.Primary, o.StatsLimit)
+	}
 	if c.Meas != MeasLogging && m.Logging() {
 		m.StopLog()
 	}

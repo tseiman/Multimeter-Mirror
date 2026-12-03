@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.13 / Build 16**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.14 / Build 17**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ In Settings, choose **Auto**, **Man 1** (primary), **Man 2** (primary + secondar
 Return to Auto at any time. These options change only the application, not the instrument settings.
 The secondary unit still uses the explicit `?` selector, even before a reading is available.
 
-For Man 3, select the MEAS source, then open **MEAS settings** or tap the third row. Calculation parameters are saved locally. Enter references, offsets and limits in base units (e.g. `0.01 V`, not `10 mV`). Power requires primary DC voltage and explicitly assigned secondary DC current, or the reverse. To configure that signal, tap the secondary unit and choose **DC**. The app does not guess AC/DC from a unit such as A alone. Statistics accumulates the primary samples received by the app; it does not depend on the instrument's statistics setting. Logging starts only through its explicit start button. Prerequisites and formulas for every source are documented in [docs/SCPI.md](docs/SCPI.md).
+For Man 3, select the MEAS source, then open **MEAS settings** or tap the third row. Calculation parameters are saved locally. Enter references, offsets and limits in base units (e.g. `0.01 V`, not `10 mV`). Power requires primary DC voltage and explicitly assigned secondary DC current, or the reverse. To configure that signal, tap the secondary unit and choose **DC**. The app does not guess AC/DC from a unit such as A alone. Statistics collects primary samples only while selected in Man 3 and starts from zero each time it is selected again; it does not depend on the instrument's statistics setting. Logging starts only through its explicit start button. Prerequisites and formulas for every source are documented in [docs/SCPI.md](docs/SCPI.md).
 
 A missing or incompatible input appears as a dash with an explanation. The application does not send `MEAS?` or invent a `FETC3?` command.
 
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.14 --build 17
+python3 scripts/version.py 0.3.15 --build 18
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.

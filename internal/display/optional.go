@@ -49,14 +49,18 @@ func (e *Engine) SetDisplayConfig(value DisplayConfig) {
 	value = value.Normalized()
 	e.mu.Lock()
 	previous := e.displayConfig
+	e.mathMu.Lock()
 	if value != previous {
 		e.optionalUntil = make(map[string]time.Time)
 	}
 	e.displayConfig = value
 	e.mu.Unlock()
-	e.mathMu.Lock()
 	if (previous.Mode == LayoutThree) != (value.Mode == LayoutThree) {
 		e.localMeas.Reset()
+	}
+	if (previous.Mode == LayoutThree && previous.Meas == MeasStatistics) != (value.Mode == LayoutThree && value.Meas == MeasStatistics) {
+		e.localMeas.ResetStatistics()
+		e.localMeas.statisticsActive = false
 	}
 	if value.Meas != MeasLogging {
 		e.localMeas.StopLog()
@@ -69,8 +73,15 @@ func (e *Engine) DisplayConfig() DisplayConfig {
 	return e.displayConfig
 }
 func (e *Engine) evaluateMeas(r RawReading, c DisplayConfig) Field {
+	// Serialize selection changes with accumulation and discard in-flight old modes.
+	e.mu.Lock()
 	e.mathMu.Lock()
+	current := e.displayConfig
+	e.mu.Unlock()
 	defer e.mathMu.Unlock()
+	if c.Normalized() != current {
+		return localField(c.Meas)
+	}
 	return e.localMeas.Evaluate(r, c)
 }
 func (e *Engine) ResetStatistics() {

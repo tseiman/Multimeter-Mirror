@@ -125,3 +125,73 @@ func TestLocalLoggingIntervalAndLimit(t *testing.T) {
 		t.Fatalf("bad CSV: %v %v", rows, err)
 	}
 }
+
+func TestStatisticsRunsOnlyWhileSelectedAndRestarts(t *testing.T) {
+	var m LocalMeas
+	c := DisplayConfig{Mode: LayoutThree, Meas: MeasPower}
+	sample := func(value float64) Field {
+		return m.Evaluate(RawReading{Primary: value, State: meter.State{Function: "VOLT"}}, c)
+	}
+	sample(100)
+	if m.stats.Count != 0 {
+		t.Fatal("statistics running in power mode")
+	}
+	c.Meas = MeasStatistics
+	f := sample(2)
+	if f.Cells[3].Number != "1" || f.Cells[0].Number != "2.00000" {
+		t.Fatal(f)
+	}
+	sample(4)
+	c.Meas = MeasRMS
+	sample(500)
+	if m.stats.Count != 0 {
+		t.Fatal("statistics retained while deselected")
+	}
+	c.Meas = MeasStatistics
+	f = sample(7)
+	if f.Cells[3].Number != "1" || f.Cells[0].Number != "7.00000" || f.Cells[2].Number != "7.00000" {
+		t.Fatal(f)
+	}
+	c.Mode = LayoutTwo
+	sample(99)
+	if m.stats.Count != 0 {
+		t.Fatal("statistics running outside Man 3")
+	}
+	c.Mode = LayoutThree
+	f = sample(9)
+	if f.Cells[3].Number != "1" || f.Cells[0].Number != "9.00000" {
+		t.Fatal(f)
+	}
+}
+
+func TestStatisticsSelectionResetsWithoutInterveningSample(t *testing.T) {
+	e := NewEngine(func(Snapshot) {})
+	c := DisplayConfig{Mode: LayoutThree, Meas: MeasStatistics}
+	e.SetDisplayConfig(c)
+	r := RawReading{Primary: 2, State: meter.State{Function: "VOLT"}}
+	e.evaluateMeas(r, c)
+	c.Meas = MeasPower
+	e.SetDisplayConfig(c)
+	c.Meas = MeasStatistics
+	e.SetDisplayConfig(c)
+	r.Primary = 8
+	f := e.evaluateMeas(r, c)
+	if f.Cells[3].Number != "1" || f.Cells[0].Number != "8.00000" {
+		t.Fatal(f)
+	}
+}
+
+func TestStatisticsIgnoresSampleFromPreviousSelection(t *testing.T) {
+	e := NewEngine(func(Snapshot) {})
+	old := DisplayConfig{Mode: LayoutThree, Meas: MeasStatistics}
+	e.SetDisplayConfig(old)
+	current := DisplayConfig{Mode: LayoutThree, Meas: MeasPower}
+	e.SetDisplayConfig(current)
+	e.evaluateMeas(RawReading{Primary: 99, State: meter.State{Function: "VOLT"}}, old)
+	e.mathMu.Lock()
+	count := e.localMeas.stats.Count
+	e.mathMu.Unlock()
+	if count != 0 {
+		t.Fatal("in-flight statistics sample counted after deselection")
+	}
+}

@@ -51,7 +51,7 @@ Man 3 calculates its explicitly selected MEAS source locally from received readi
 
 Power requires a DC voltage/current pair with the secondary unit and DC signal explicitly assigned. It uses `U × I` (with optional wire loss `I²R` in the calculation model). An unspecified AC/DC signal leaves the result unavailable rather than guessing.
 
-Statistics displays Min, Max, Mean, Count, sample standard deviation (`n−1`), and peak-to-peak together. It accumulates valid primary samples received by the app, excluding invalid/overrange readings. Statistics starts fresh when the primary function changes or the session restarts. These samples and their time span can differ from the instrument's internal statistics; repeated polls are counted as received samples. No instrument statistics or settings are reset.
+Statistics displays Min, Max, Mean, Count, sample standard deviation (`n−1`), and peak-to-peak together. It accumulates valid primary samples only while Statistics is selected in Man 3, excluding invalid/overrange readings. Leaving this mode stops collection; selecting it again starts a fresh session. Statistics starts fresh when the primary function changes or the session restarts. These samples and their time span can differ from the instrument's internal statistics; repeated polls are counted as received samples. No instrument statistics or settings are reset.
 
 ### Local MEAS prerequisites
 
