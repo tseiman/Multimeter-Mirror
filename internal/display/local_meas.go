@@ -259,6 +259,7 @@ func (m *LocalMeas) Evaluate(r RawReading, c DisplayConfig) Field {
 		return field
 	}
 	if !validReading(r.Primary) || unit == "" {
+		field.Hint = i18n.T("No valid primary reading or unsupported primary unit.")
 		return field
 	}
 	switch c.Meas {
@@ -280,6 +281,7 @@ func (m *LocalMeas) Evaluate(r RawReading, c DisplayConfig) Field {
 		return localNumber(field, voltage*current-current*current*o.WireResistance, "W")
 	case MeasRMS:
 		if !r.HasSecondary || !validReading(r.Secondary) || !r.Meaning.Valid() || r.Meaning.Unit != unit {
+			field.Hint = i18n.T("Matching AC and DC components are required.")
 			return field
 		}
 		dc, ac := 0.0, 0.0
@@ -293,6 +295,7 @@ func (m *LocalMeas) Evaluate(r RawReading, c DisplayConfig) Field {
 			return field
 		}
 		if ac < 0 {
+			field.Hint = i18n.T("The AC component must be nonnegative.")
 			return field
 		}
 		field = localNumber(field, math.Hypot(ac, dc), unit)
@@ -317,6 +320,7 @@ func (m *LocalMeas) Evaluate(r RawReading, c DisplayConfig) Field {
 		} else if unit == "A" {
 			power = r.Primary * r.Primary * o.Impedance
 		} else {
+			field.Hint = i18n.T("dBm requires voltage or current and a reference resistance.")
 			return field
 		}
 		field.Unit = "dBm"

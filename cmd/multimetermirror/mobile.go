@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"image/color"
@@ -24,7 +25,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.10"
+const appVersion = "0.3.11"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -74,7 +75,7 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 	d.rows[0] = newReadout(display.Main, nil)
 	d.rows[1] = newReadout(display.Secondary, d.unitMenu)
 	d.rows[1].Hide()
-	d.rows[2] = newReadout(display.Power, nil)
+	d.rows[2] = newReadout(display.Power, d.measMenu)
 	d.rows[2].Hide()
 	d.engine = display.NewEngine(func(s display.Snapshot) {
 		fyne.Do(func() {
@@ -102,7 +103,7 @@ func newDashboard(application fyne.App, window fyne.Window) *dashboard {
 	rows := container.New(rowsLayout{}, d.rows[0], d.rangeBar, d.rows[1], d.rows[2])
 	d.footer.TextStyle = fyne.TextStyle{Italic: true}
 	d.root = container.NewPadded(container.NewBorder(header, d.footer, nil, nil, rows))
-	d.engine.SetDisplayConfig(display.DisplayConfig{Mode: display.LayoutMode(application.Preferences().Int("layoutMode")), Meas: display.MeasSource(application.Preferences().StringWithFallback("measSource", string(display.MeasPower)))})
+	d.engine.SetDisplayConfig(display.DisplayConfig{Mode: display.LayoutMode(application.Preferences().Int("layoutMode")), Meas: display.MeasSource(application.Preferences().StringWithFallback("measSource", string(display.MeasPower))), Options: loadMeasOptions(application.Preferences().String("measOptions"))})
 	d.setRangeVisible(application.Preferences().Bool("showRange"))
 	d.apply(display.Snapshot{Status: i18n.T("Disconnected")})
 	return d
@@ -124,6 +125,9 @@ func (d *dashboard) setDisplayConfig(config display.DisplayConfig) {
 	d.engine.SetDisplayConfig(config)
 	d.app.Preferences().SetInt("layoutMode", int(config.Mode))
 	d.app.Preferences().SetString("measSource", string(config.Meas))
+	if data, err := json.Marshal(config.Options); err == nil {
+		d.app.Preferences().SetString("measOptions", string(data))
+	}
 	d.apply(d.latest)
 }
 
@@ -402,11 +406,14 @@ func (d *dashboard) deviceMenu() {
 	}
 	layoutSelect := widget.NewSelect([]string{"Auto", "Man 1", "Man 2", "Man 3"}, nil)
 	layoutSelect.SetSelected(config.Mode.Badge())
+	measSettings := widget.NewButton(i18n.T("MEAS settings"), func() { popup.Hide(); d.measMenu() })
 	updateMeasEnabled := func(mode display.LayoutMode) {
 		if mode == display.LayoutThree {
 			measSelect.Enable()
+			measSettings.Enable()
 		} else {
 			measSelect.Disable()
+			measSettings.Disable()
 		}
 	}
 	updateMeasEnabled(config.Mode)
@@ -425,7 +432,7 @@ func (d *dashboard) deviceMenu() {
 	layoutHint := widget.NewLabel(i18n.T("Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app."))
 	layoutHint.Wrapping = fyne.TextWrapWord
 	demoButton := widget.NewButton("Demo", func() { popup.Hide(); d.demoMenu() })
-	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(container.NewVBox(readoutForm, layoutHint, rangeCheck, form, search, choices, info, demoButton)), d.window)
+	popup = dialog.NewCustomWithoutButtons(i18n.T("Settings"), container.NewVScroll(container.NewVBox(readoutForm, measSettings, layoutHint, rangeCheck, form, search, choices, info, demoButton)), d.window)
 	disconnect := widget.NewButton(i18n.T("Disconnect"), func() { d.stop(); popup.Hide() })
 	closeButton := widget.NewButton(i18n.T("Close"), func() { popup.Hide() })
 	popup.SetButtons([]fyne.CanvasObject{disconnect, closeButton, connect})
@@ -463,7 +470,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 13})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 14})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

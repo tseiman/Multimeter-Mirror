@@ -291,3 +291,80 @@ func TestStatisticsGridRenderer(t *testing.T) {
 		}
 	}
 }
+
+func TestMeasParametersAreEditableAndPersisted(t *testing.T) {
+	for _, source := range display.MeasSources {
+		t.Run(string(source), func(t *testing.T) {
+			application := test.NewApp()
+			defer application.Quit()
+			window := test.NewWindow(nil)
+			defer window.Close()
+			window.Resize(fyne.NewSize(844, 390))
+			d := newDashboard(application, window)
+			window.SetContent(d.root)
+			d.setDisplayConfig(display.DisplayConfig{Mode: display.LayoutThree, Meas: source})
+			d.measMenu()
+			var apply *widget.Button
+			var unit *widget.Select
+			visited := map[fyne.CanvasObject]bool{}
+			var walk func(fyne.CanvasObject)
+			walk = func(object fyne.CanvasObject) {
+				if object == nil || visited[object] {
+					return
+				}
+				visited[object] = true
+				if button, ok := object.(*widget.Button); ok && button.Text == i18n.T("Apply") {
+					apply = button
+				}
+				if selectBox, ok := object.(*widget.Select); ok {
+					for _, option := range selectBox.Options {
+						if option == "V" {
+							unit = selectBox
+						}
+					}
+				}
+				if c, ok := object.(*fyne.Container); ok {
+					for _, child := range c.Objects {
+						walk(child)
+					}
+				}
+				if w, ok := object.(fyne.Widget); ok {
+					for _, child := range test.WidgetRenderer(w).Objects() {
+						walk(child)
+					}
+				}
+			}
+			for _, overlay := range window.Canvas().Overlays().List() {
+				walk(overlay)
+			}
+			if apply == nil {
+				t.Fatal("MEAS parameter dialog missing")
+			}
+			if path := os.Getenv("HMC_MEAS_PREVIEW"); path != "" && source == display.MeasDB {
+				f, err := os.Create(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = png.Encode(f, window.Canvas().Capture())
+				f.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if unit != nil {
+				unit.SetSelected("V")
+			}
+			test.Tap(apply)
+			if len(window.Canvas().Overlays().List()) != 0 {
+				t.Fatal("parameter dialog did not apply")
+			}
+			saved := loadMeasOptions(application.Preferences().String("measOptions"))
+			if saved != d.engine.DisplayConfig().Options {
+				t.Fatal("MEAS parameters not persisted")
+			}
+			if unit != nil && saved.ParamUnit != "V" {
+				t.Fatal("base unit not applied")
+			}
+		})
+	}
+}

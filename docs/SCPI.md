@@ -53,6 +53,23 @@ Power requires a DC voltage/current pair with the secondary unit and DC signal e
 
 Statistics displays Min, Max, Mean, Count, sample standard deviation (`n−1`), and peak-to-peak together. It accumulates valid primary samples received by the app, excluding invalid/overrange readings. Statistics starts fresh when the primary function changes or the session restarts. These samples and their time span can differ from the instrument's internal statistics; repeated polls are counted as received samples. No instrument statistics or settings are reset.
 
+### Local MEAS prerequisites
+
+Select **Man 3**, then choose the MEAS source in Settings. Open **MEAS settings** (or tap the third row) to edit parameters. Parameters persist between launches and use base units, not the displayed engineering prefix; e.g. enter `0.01 V` as `0.01`, not `10` for 10 mV.
+
+| Source | Inputs and parameters | Unavailable result |
+| --- | --- | --- |
+| Power | DC voltage and DC current, in either primary/secondary order; explicitly assign DC to the secondary unit. Optional wire resistance, default 0 Ω. | Missing second reading, unspecified signal, AC pair, or incompatible units. |
+| Statistics | Valid primary samples; optional count limit (0 unlimited, maximum 50000). Reset affects app statistics only. | Individual cells show a dash before enough valid samples; sample deviation needs two. |
+| AC+DC RMS | Matching V/V or A/A components; primary DC + secondary explicitly AC, or primary AC + secondary explicitly DC. Uses `hypot(AC, DC)`. | Missing component, incompatible unit/signal, or negative AC magnitude. |
+| dB | Voltage/current and positive reference in the same explicitly selected base unit; `20 log10(abs(x)/reference)`. | Missing/mismatched reference unit; zero input is −INF. |
+| dBm | Voltage/current and positive reference resistance (default 600 Ω); `10 log10((V²/R)/0.001)` or `10 log10((I²R)/0.001)`. | Unsupported primary unit; zero input is −INF. This is equivalent power for the configured resistance. |
+| Offset | Primary value minus local offset in an explicitly selected base unit. | Missing/mismatched parameter unit. |
+| Limits | Inclusive lower/upper bounds in an explicitly selected base unit. PASS or red FAIL. | Missing/mismatched parameter unit. |
+| Logging | Explicit **Start local CSV log** action, interval ≥ 0.05 s and optional row limit (0 unlimited). Stop reports the saved file path. | Stopped until started; file errors appear as hints. |
+
+CSV files are saved in the application's `Documents/Multimeter Mirror Logs` directory (inside the app container on iOS). Changing the primary function or leaving logging stops recording. Recording never starts automatically after relaunch. Values are received samples, without a guarantee of simultaneous channel acquisition or a distinct instrument conversion for every poll.
+
 Auto retains the optional secondary connection except for the proven AC-voltage/frequency combination.
 A missing reply does not prove that no secondary function is configured. Manual rows are stable and
 show a dash for missing samples instead of zero or old values. An instrument that returns an old but

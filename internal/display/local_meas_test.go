@@ -1,10 +1,13 @@
 package display
 
 import (
+	"encoding/csv"
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 	"image/color"
 	"math"
+	"os"
 	"testing"
+	"time"
 )
 
 func TestLocalStatisticsAndReset(t *testing.T) {
@@ -50,5 +53,75 @@ func TestMissingVFDValueIsThinStroke(t *testing.T) {
 	}
 	if maxY < minY || maxY-minY > 6 {
 		t.Fatalf("missing value stretched vertically: %d..%d", minY, maxY)
+	}
+}
+
+func TestAllLocalMeasSources(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		source                 MeasSource
+		primary, secondary     float64
+		function, unit, signal string
+		adjust                 func(*MeasOptions)
+		number, resultUnit     string
+	}{
+		{"power", MeasPower, 2, 3, "VOLT", "A", "DC", nil, "6.00000", "W"},
+		{"power current primary", MeasPower, 3, 2, "CURR", "V", "DC", nil, "6.00000", "W"},
+		{"wire loss", MeasPower, 2, 3, "VOLT", "A", "DC", func(o *MeasOptions) { o.WireResistance = .1 }, "5.10000", "W"},
+		{"AC power rejected", MeasPower, 2, 3, "VOLT:AC", "A", "AC", nil, "-", ""},
+		{"RMS", MeasRMS, 3, 4, "VOLT", "V", "AC", nil, "5.00000", "V AC+DC"},
+		{"RMS AC primary", MeasRMS, 4, 3, "CURR:AC", "A", "DC", nil, "5.00000", "A AC+DC"},
+		{"RMS mismatched", MeasRMS, 3, 4, "VOLT", "A", "AC", nil, "-", ""},
+		{"relative dB", MeasDB, 10, 0, "VOLT", "", "", func(o *MeasOptions) { o.ParamUnit = "V" }, "20.0000", "dB"},
+		{"dB zero", MeasDB, 0, 0, "VOLT", "", "", func(o *MeasOptions) { o.ParamUnit = "V" }, "-INF", "dB"},
+		{"dB unconfigured", MeasDB, 10, 0, "VOLT", "", "", nil, "-", ""},
+		{"dBm", MeasDBM, 1, 0, "VOLT", "", "", func(o *MeasOptions) { o.Impedance = 1000 }, "0.00000", "dBm"},
+		{"offset", MeasOffset, 3, 0, "VOLT", "", "", func(o *MeasOptions) { o.ParamUnit = "V"; o.Offset = 1 }, "2.00000", "V"},
+		{"limits inclusive", MeasLimits, 1, 0, "VOLT", "", "", func(o *MeasOptions) { o.ParamUnit = "V" }, "PASS", ""},
+		{"limits fail", MeasLimits, 2, 0, "VOLT", "", "", func(o *MeasOptions) { o.ParamUnit = "V" }, "FAIL", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var m LocalMeas
+			options := DefaultMeasOptions()
+			if tc.adjust != nil {
+				tc.adjust(&options)
+			}
+			f := m.Evaluate(RawReading{Primary: tc.primary, Secondary: tc.secondary, HasSecondary: true, State: meter.State{Function: tc.function}, Meaning: SecondaryMeaning{Unit: tc.unit, Signal: tc.signal}}, DisplayConfig{Mode: LayoutThree, Meas: tc.source, Options: options})
+			if f.Number != tc.number || f.Unit != tc.resultUnit {
+				t.Fatalf("got %+v, want %s %s", f, tc.number, tc.resultUnit)
+			}
+			if tc.number == "-" && f.Hint == "" {
+				t.Fatal("missing result has no explanation")
+			}
+			if tc.number == "FAIL" && !f.Warning {
+				t.Fatal("missing warning")
+			}
+		})
+	}
+}
+
+func TestLocalLoggingIntervalAndLimit(t *testing.T) {
+	var m LocalMeas
+	if err := m.StartLog(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	options := DefaultMeasOptions()
+	options.LogLimit = 2
+	c := DisplayConfig{Mode: LayoutThree, Meas: MeasLogging, Options: options}
+	start := time.Now()
+	for _, delta := range []time.Duration{0, time.Millisecond * 100, time.Second} {
+		m.Evaluate(RawReading{Primary: 2, State: meter.State{Function: "VOLT"}, At: start.Add(delta)}, c)
+	}
+	if m.Logging() || m.LogRows != 2 {
+		t.Fatalf("log state: %v / %d", m.Logging(), m.LogRows)
+	}
+	file, err := os.Open(m.LogPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	rows, err := csv.NewReader(file).ReadAll()
+	if err != nil || len(rows) != 3 || rows[1][2] != "2" || rows[1][3] != "V" {
+		t.Fatalf("bad CSV: %v %v", rows, err)
 	}
 }

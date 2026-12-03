@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.10 / Build 12**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.11 / Build 14**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Use this Git checkout and its Xcode project for development.
 - Up to three readings in a dense, square VFD matrix font.
 - Optional range bar directly below the primary reading.
 - Saved Auto / Man 1 / Man 2 / Man 3 layouts; missing requested readings appear as a dash.
-- Explicit MEAS source for the third manual row: power, mean, minimum, maximum, or sample count.
+- Local MEAS sources for the third manual row: power, six-value statistics, AC+DC RMS, dB, dBm, offset, limits, and CSV logging.
 - Explicit secondary-unit selection through `?`; the label changes from unknown to the selected
   measurement, such as frequency or current.
 - Connect to the saved instrument at startup; stop after three failures and wait for manual interaction.
@@ -68,7 +68,7 @@ Tests and CI do not use physical hardware.
 ## Known limitations
 
 Not every user-selected secondary function can be identified automatically. The third MEAS row
-supports the explicitly listed power/statistics sources, not an arbitrary third channel. Assigning
+supports local calculations from received readings, not an arbitrary third channel. Assigning
 a unit manually cannot supply a missing measurement.
 Do not infer units from numeric values. The iOS layout needs dedicated adjustments while preserving
 the accepted macOS layout. Proven SCPI mappings and limitations are documented in [docs/SCPI.md](docs/SCPI.md).
@@ -80,11 +80,11 @@ In Settings, choose **Auto**, **Man 1** (primary), **Man 2** (primary + secondar
 Return to Auto at any time. These options change only the application, not the instrument settings.
 The secondary unit still uses the explicit `?` selector, even before a reading is available.
 
-For Man 3, select the MEAS source. Power requires an active DC power calculation on the instrument;
-mean/minimum/maximum/count require its active statistics function. A missing, unsupported, or inactive
-value is a dash. The application does not send `MEAS?` or invent a `FETC3?` command.
+For Man 3, select the MEAS source, then open **MEAS settings** or tap the third row. Calculation parameters are saved locally. Enter references, offsets and limits in base units (e.g. `0.01 V`, not `10 mV`). Power requires primary DC voltage and explicitly assigned secondary DC current, or the reverse. To configure that signal, tap the secondary unit and choose **DC**. The app does not guess AC/DC from a unit such as A alone. Statistics accumulates the primary samples received by the app; it does not depend on the instrument's statistics setting. Logging starts only through its explicit start button. Prerequisites and formulas for every source are documented in [docs/SCPI.md](docs/SCPI.md).
 
-Manual secondary and math reads use the primary connection. If an optional response times out,
+A missing or incompatible input appears as a dash with an explanation. The application does not send `MEAS?` or invent a `FETC3?` command.
+
+Manual secondary reads use the primary connection. Local MEAS calculations add no instrument queries. If an optional response times out,
 the stream is discarded, reconnected, and that query is backed off for ten seconds. The primary
 sample remains displayed, and polling resumes. There can be a short pause while detecting the timeout.
 A valid numeric secondary reply is not proof that the instrument is actively refreshing that function;
@@ -106,7 +106,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.10 --build 13
+python3 scripts/version.py 0.3.12 --build 15
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.

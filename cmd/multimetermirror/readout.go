@@ -31,7 +31,7 @@ func (r *readout) Set(field display.Field) {
 	r.Refresh()
 }
 func (r *readout) Tapped(event *fyne.PointEvent) {
-	if r.field.Role == display.Secondary && r.openUnit != nil {
+	if (r.field.Role == display.Secondary || (r.field.Role == display.Power && r.field.Local)) && r.openUnit != nil {
 		r.openUnit()
 	}
 }
@@ -148,9 +148,12 @@ func (r *readoutRenderer) Refresh() {
 			r.cellLabels[i].Hide()
 		}
 	}
-	if field.Number != r.last {
+	if field.Number != r.last || field.Warning {
 		text := field.Number
 		ink := inks[int(field.Role)%len(inks)]
+		if field.Warning {
+			ink = color.NRGBA{255, 117, 117, 255}
+		}
 		r.matrix.Generator = func(w, h int) image.Image { return display.DrawVFD(text, ink, w, h) }
 		r.last = text
 		r.matrix.Refresh()
