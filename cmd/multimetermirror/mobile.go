@@ -23,7 +23,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 )
 
-const appVersion = "0.3.27"
+const appVersion = "0.3.28"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -51,21 +51,23 @@ func (meterTheme) Icon(name fyne.ThemeIconName) fyne.Resource { return theme.Def
 func (meterTheme) Size(name fyne.ThemeSizeName) float32       { return theme.DefaultTheme().Size(name) }
 
 type dashboard struct {
-	root           fyne.CanvasObject
-	engine         *display.Engine
-	rows           [3]*readout
-	status, footer *widget.Label
-	latest         display.Snapshot
-	window         fyne.Window
-	app            fyne.App
-	active         bool
-	cancelSearch   context.CancelFunc
-	cancelCapture  context.CancelFunc
-	rangeBar       *rangeBar
-	captureButton  *widget.Button
-	capturing      bool
-	settings       *settingsPanel
-	mobileLayout   bool
+	root            fyne.CanvasObject
+	engine          *display.Engine
+	rows            [3]*readout
+	status, footer  *widget.Label
+	latest          display.Snapshot
+	window          fyne.Window
+	app             fyne.App
+	active          bool
+	cancelSearch    context.CancelFunc
+	cancelCapture   context.CancelFunc
+	rangeBar        *rangeBar
+	captureButton   *widget.Button
+	capturing       bool
+	settings        *settingsPanel
+	mobileLayout    bool
+	landscapeStatus *canvas.Text
+	mobileHeader    *fyne.Container
 }
 
 func newDashboard(application fyne.App, window fyne.Window) *dashboard {
@@ -112,12 +114,24 @@ func newDashboardForLayout(application fyne.App, window fyne.Window, mobile bool
 		full.Hide()
 	}
 	header := container.NewBorder(nil, nil, title, container.NewHBox(d.status, d.captureButton, connect, full), layout.NewSpacer())
+	var mobileHeader *mobileHeaderLayout
 	if mobile {
-		header = container.New(mobileHeaderLayout{title: title}, title, container.NewHBox(d.status, d.captureButton, connect))
+		d.landscapeStatus = canvas.NewText("", color.NRGBA{154, 176, 184, 255})
+		d.landscapeStatus.Alignment = fyne.TextAlignCenter
+		d.landscapeStatus.TextStyle.Italic = true
+		d.landscapeStatus.TextSize = 11
+		mobileHeader = &mobileHeaderLayout{title: title, status: d.landscapeStatus}
+		header = container.New(mobileHeader, title, container.NewHBox(d.status, d.captureButton, connect), d.landscapeStatus)
+		d.mobileHeader = header
 	}
 	rows := container.New(rowsLayout{mobile: mobile}, d.rows[0], d.rangeBar, d.rows[1], d.rows[2])
 	d.footer.TextStyle = fyne.TextStyle{Italic: true}
-	d.root = container.NewPadded(container.NewBorder(header, d.footer, nil, nil, rows))
+	if mobile {
+		d.footer.Truncation = fyne.TextTruncateEllipsis
+		d.root = container.NewPadded(container.New(mobileDashboardLayout{header: mobileHeader}, header, d.footer, rows))
+	} else {
+		d.root = container.NewPadded(container.NewBorder(header, d.footer, nil, nil, rows))
+	}
 	d.engine.SetDisplayConfig(display.DisplayConfig{Mode: display.LayoutMode(application.Preferences().Int("layoutMode")), FormatByRange: application.Preferences().BoolWithFallback("formatByRange", true), Meas: display.MeasSource(application.Preferences().StringWithFallback("measSource", string(display.MeasPower))), Options: loadMeasOptions(application.Preferences().String("measOptions"))})
 	d.setRangeVisible(application.Preferences().Bool("showRange"))
 	d.apply(display.Snapshot{Status: i18n.T("Disconnected")})
@@ -231,6 +245,11 @@ func (d *dashboard) apply(s display.Snapshot) {
 	text := footer + " · v" + appVersion
 	if d.footer.Text != text {
 		d.footer.SetText(text)
+		if d.landscapeStatus != nil {
+			d.landscapeStatus.Text = text
+			d.landscapeStatus.Refresh()
+			d.mobileHeader.Refresh()
+		}
 	}
 	if layoutChanged {
 		d.root.Refresh()
@@ -377,7 +396,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 30})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 31})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

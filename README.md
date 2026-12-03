@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.27 / Build 30**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.28 / Build 31**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.28 --build 31
+python3 scripts/version.py 0.3.29 --build 32
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -140,7 +140,7 @@ Configuration booleans use switches on every platform. They edit drafts and pers
 
 ## iOS orientations
 
-Rotate freely between landscape and upright portrait. In portrait, larger cards use the available height and remain centered vertically. Each card shows its measurement name and unit in a header above a full-width value. Unknown secondary units keep a touchable question-mark control in the header. Statistics uses a two-column, three-row grid, and the optional range bar stays below the primary card. The title, controls and status remain at the top and bottom. Visible row count still follows Auto / Man 1 / Man 2 / Man 3; portrait does not create additional measurement channels. Settings continue to fill the screen. The desktop layout is unchanged.
+Rotate freely between landscape and upright portrait. In portrait, larger cards use the available height and remain centered vertically. Each card shows its measurement name and unit in a header above a full-width value. Unknown secondary units keep a touchable question-mark control in the header. Statistics uses a two-column, three-row grid, and the optional range bar stays below the primary card. On iOS, landscape shows the live status and version in the center of the header, leaving more vertical space for readings. Portrait keeps the status at the bottom. The title and controls remain at the top. Visible row count still follows Auto / Man 1 / Man 2 / Man 3; portrait does not create additional measurement channels. Settings continue to fill the screen. The desktop layout is unchanged.
 
 ## Live updates and settings responsiveness
 

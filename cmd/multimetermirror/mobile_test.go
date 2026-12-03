@@ -518,6 +518,16 @@ func TestIOSPortraitReadoutsCenteredAndRotate(t *testing.T) {
 	d.setRangeVisible(true)
 	for _, size := range []fyne.Size{fyne.NewSize(390, 844), fyne.NewSize(844, 390), fyne.NewSize(390, 844)} {
 		window.Resize(size)
+		portrait := size.Height > size.Width
+		if d.footer.Visible() != portrait || d.landscapeStatus.Visible() == portrait {
+			t.Fatal("status line did not move with orientation")
+		}
+		if !portrait {
+			position := application.Driver().AbsolutePositionForObject(d.landscapeStatus)
+			if position.Y > 48 {
+				t.Fatal("landscape status is not in the header")
+			}
+		}
 		for _, row := range d.rows {
 			if !row.Visible() || row.Size().Height < 25 || row.Size().Width > size.Width {
 				t.Fatalf("invalid mobile readout size: %v", row.Size())
