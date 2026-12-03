@@ -523,14 +523,23 @@ func TestIOSPortraitReadoutsCenteredAndRotate(t *testing.T) {
 				t.Fatalf("invalid mobile readout size: %v", row.Size())
 			}
 			renderer := test.WidgetRenderer(row).(*readoutRenderer)
-			if renderer.matrix.Size().Width < 100 || renderer.unit.Position().X+renderer.unit.Size().Width > row.Size().Width {
+			if renderer.matrix.Size().Width < 100 || renderer.unit.Visible() && renderer.unit.Position().X+renderer.unit.Size().Width > row.Size().Width {
 				t.Fatal("portrait measurement clipped")
 			}
 		}
 		if size.Height > size.Width {
 			first, last := d.rows[0], d.rows[2]
-			if first.Position().Y < 150 || last.Position().Y+last.Size().Height > size.Height-150 {
-				t.Fatal("portrait readouts stretched instead of centered")
+			for _, row := range d.rows {
+				renderer := test.WidgetRenderer(row).(*readoutRenderer)
+				if row.Size().Height < 120 || renderer.matrix.Size().Width < row.Size().Width-25 {
+					t.Fatal("portrait does not use a large full-width measurement")
+				}
+				if renderer.matrix.Position().Y < renderer.label.Position().Y+renderer.label.Size().Height {
+					t.Fatal("portrait header overlaps value")
+				}
+			}
+			if first.Position().Y < 20 || last.Position().Y+last.Size().Height > size.Height-60 {
+				t.Fatal("portrait readouts extend outside available height")
 			}
 			center := (first.Position().Y + last.Position().Y + last.Size().Height) / 2
 			// Header/footer leave a small, fixed offset from the whole-screen midpoint.
@@ -701,5 +710,36 @@ func TestSettingsRespectSmallPhoneSafeAreas(t *testing.T) {
 				t.Fatal("Cancel unreachable")
 			}
 		})
+	}
+}
+
+func TestPortraitUnknownUnitAndStatisticsUseCardHeaders(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	window := test.NewWindow(nil)
+	defer window.Close()
+	window.Resize(fyne.NewSize(320, 568))
+	d := newDashboardForLayout(application, window, true)
+	window.SetContent(d.root)
+	config := display.DisplayConfig{Mode: display.LayoutThree, Meas: display.MeasStatistics}
+	d.setDisplayConfig(config)
+	var calculation display.LocalMeas
+	state := meter.State{Function: "VOLT", Range: 40, ADC: "SLOW"}
+	stats := calculation.Evaluate(display.RawReading{Primary: 6, State: state}, config)
+	d.apply(display.Snapshot{Connected: true, MeasSource: display.MeasStatistics, Fields: []display.Field{
+		display.MainField(6, state), display.SecondField(.012345, display.SecondaryMeaning{}), stats,
+	}})
+	second := test.WidgetRenderer(d.rows[1]).(*readoutRenderer)
+	if !second.unit.Visible() || second.unit.Size().Height < 44 || second.matrix.Position().Y < second.unit.Position().Y+second.unit.Size().Height {
+		t.Fatal("unknown-unit header is too small or overlaps number")
+	}
+	third := test.WidgetRenderer(d.rows[2]).(*readoutRenderer)
+	if !d.rows[2].portrait || third.matrix.Visible() {
+		t.Fatal("statistics not rendered as portrait cells")
+	}
+	for i, cell := range third.cells {
+		if !cell.Visible() || cell.Position().X+cell.Size().Width > d.rows[2].Size().Width || cell.Position().Y+cell.Size().Height > d.rows[2].Size().Height {
+			t.Fatalf("statistics cell %d outside card", i)
+		}
 	}
 }

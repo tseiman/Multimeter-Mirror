@@ -18,6 +18,7 @@ type rangeBar struct {
 	widget.BaseWidget
 	reading      display.RangeReading
 	mobileLayout bool
+	portrait     bool
 }
 
 func newRangeBar() *rangeBar { b := &rangeBar{}; b.ExtendBaseWidget(b); return b }
@@ -45,6 +46,14 @@ func (r *rangeRenderer) Layout(size fyne.Size) {
 	scale := float32(1)
 	if r.bar.mobileLayout && size.Width < 600 {
 		scale = size.Width / 844
+	}
+	if r.bar.portrait {
+		r.label.TextSize = 10
+		r.label.Move(fyne.NewPos(10, (size.Height-r.label.MinSize().Height)/2))
+		r.label.Resize(fyne.NewSize(130, r.label.MinSize().Height))
+		r.track.Move(fyne.NewPos(148, 4))
+		r.track.Resize(fyne.NewSize(max(float32(1), size.Width-158), max(float32(1), size.Height-8)))
+		return
 	}
 	r.label.TextSize = max(float32(6), 11*scale)
 	r.label.Move(fyne.NewPos(8*scale, (size.Height-r.label.MinSize().Height)/2))

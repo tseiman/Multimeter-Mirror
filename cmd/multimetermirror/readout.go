@@ -17,6 +17,7 @@ type readout struct {
 	field        display.Field
 	openUnit     func()
 	mobileLayout bool
+	portrait     bool
 }
 
 func newReadout(role display.Role, open func()) *readout {
@@ -72,6 +73,18 @@ type readoutRenderer struct {
 
 func (r *readoutRenderer) Layout(size fyne.Size) {
 	r.bg.Resize(size)
+	if r.row.portrait {
+		r.layoutPortrait(size)
+		return
+	}
+	label := r.row.field.Label
+	if r.label.Text != label {
+		r.label.Text = label
+		r.label.Refresh()
+	}
+	if !r.row.field.Grid {
+		r.unit.Show()
+	}
 	scale := float32(1)
 	if r.row.mobileLayout && size.Width < 600 {
 		scale = size.Width / 844
@@ -298,23 +311,10 @@ func (l rowsLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
 func (l rowsLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 	scale, offset := float32(1), float32(0)
 	if l.mobile && size.Height > size.Width {
-		scale = size.Width / 844
-		base := float32(0)
-		count := 0
-		for _, object := range objects {
-			if object.Visible() {
-				count++
-				if _, ok := object.(*rangeBar); ok {
-					base += 32
-				} else {
-					base += 92
-				}
-			}
-		}
-		blockHeight := (base + float32(max(0, count-1))*8) * scale
-		offset = max(float32(0), (size.Height-blockHeight)/2)
-		size.Height = min(size.Height, blockHeight)
+		layoutPortraitRows(objects, size)
+		return
 	}
+
 	count, rows := 0, 0
 	fixed := float32(0)
 	for _, o := range objects {
@@ -334,6 +334,12 @@ func (l rowsLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
 	height := (size.Height - fixed - float32(max(0, count-1))*8*scale) / float32(rows)
 	y := offset
 	for _, o := range objects {
+		if row, ok := o.(*readout); ok {
+			row.portrait = false
+		}
+		if bar, ok := o.(*rangeBar); ok {
+			bar.portrait = false
+		}
 		if !o.Visible() {
 			continue
 		}

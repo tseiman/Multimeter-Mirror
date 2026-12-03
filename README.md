@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.25 / Build 28**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.26 / Build 29**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.26 --build 29
+python3 scripts/version.py 0.3.27 --build 30
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -140,4 +140,4 @@ Configuration booleans use switches on every platform. They edit drafts and pers
 
 ## iOS orientations
 
-Rotate freely between landscape and upright portrait. In portrait, the existing readout rows and optional primary range bar scale to the screen width and remain centered vertically as one compact block. The title, controls and status remain at the top and bottom. Visible row count still follows Auto / Man 1 / Man 2 / Man 3; portrait does not create additional measurement channels. Settings continue to fill the screen. The desktop layout is unchanged.
+Rotate freely between landscape and upright portrait. In portrait, larger cards use the available height and remain centered vertically. Each card shows its measurement name and unit in a header above a full-width value. Unknown secondary units keep a touchable question-mark control in the header. Statistics uses a two-column, three-row grid, and the optional range bar stays below the primary card. The title, controls and status remain at the top and bottom. Visible row count still follows Auto / Man 1 / Man 2 / Man 3; portrait does not create additional measurement channels. Settings continue to fill the screen. The desktop layout is unchanged.
