@@ -615,8 +615,19 @@ func TestSettingsRespectSmallPhoneSafeAreas(t *testing.T) {
 				t.Fatalf("overlay exceeds safe area: %v vs %v", s.popup.Size(), area)
 			}
 			for index := range s.tabs.Items {
-				s.tabs.SelectIndex(index)
+				test.Tap(s.tabs.cards[index])
+				if s.tabs.SelectedIndex() != index {
+					t.Fatal("touch navigation did not select section")
+				}
+				for _, card := range s.tabs.cards {
+					if card.Size().Height < 44 || card.Size().Width < 90 {
+						t.Fatalf("main section touch target too small: %v", card.Size())
+					}
+				}
 				for _, button := range []*widget.Button{s.ok, s.cancel, s.reset} {
+					if button.Size().Height < 48 {
+						t.Fatalf("footer touch target too short: %v", button.Size())
+					}
 					point := application.Driver().AbsolutePositionForObject(button)
 					if point.X < position.X || point.Y < position.Y || point.X+button.Size().Width > position.X+area.Width+1 || point.Y+button.Size().Height > position.Y+area.Height+1 {
 						t.Fatalf("button %s outside safe area: %v + %v; area %v + %v", button.Text, point, button.Size(), position, area)
@@ -634,6 +645,16 @@ func TestSettingsRespectSmallPhoneSafeAreas(t *testing.T) {
 						}
 					}
 				}
+			}
+			s.layout.SetSelected("Auto")
+			test.Tap(s.tabs.cards[1])
+			if s.tabs.SelectedIndex() == 1 || !s.tabs.cards[1].Disabled() {
+				t.Fatal("disabled MEAS touch target selectable")
+			}
+			s.layout.SetSelected("Man 3")
+			test.Tap(s.tabs.cards[1])
+			if s.tabs.SelectedIndex() != 1 {
+				t.Fatal("MEAS touch target did not enable")
 			}
 			if prefix := os.Getenv("HMC_SAFE_SETTINGS_PREVIEW"); prefix != "" {
 				s.tabs.SelectIndex(0)

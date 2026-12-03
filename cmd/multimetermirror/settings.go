@@ -24,7 +24,7 @@ import (
 type settingsPanel struct {
 	dashboard                                       *dashboard
 	popup                                           *widget.PopUp
-	tabs                                            *container.AppTabs
+	tabs                                            *settingsSections
 	config                                          display.DisplayConfig
 	layout, source                                  *widget.Select
 	rangeCheck, background, resetStats, rangeFormat *settingsToggle
@@ -115,25 +115,22 @@ func (d *dashboard) deviceMenu() {
 		connectionContent.Add(s.background)
 		connectionContent.Add(settingsHint("When disabled, the connection stays open. iOS may still suspend updates in the background. Keeping it active can use more battery."))
 	}
-	s.tabs = container.NewAppTabs(
+	s.tabs = newSettingsSections(d.mobileLayout,
 		container.NewTabItemWithIcon(i18n.T("Display"), theme.VisibilityIcon(), displaySection),
 		container.NewTabItemWithIcon("MEAS", theme.ViewRefreshIcon(), measSection),
 		container.NewTabItemWithIcon(i18n.T("Connection"), theme.ComputerIcon(), container.NewVScroll(connectionContent)),
 		container.NewTabItemWithIcon("Demo", theme.MediaPlayIcon(), s.demoSection()),
 	)
-	tabSurface := container.NewThemeOverride(s.tabs, d.app.Settings().Theme())
-	tabSurface.SetDeviceIsMobile(false)
-	if d.mobileLayout {
-		s.tabs.SetTabLocation(container.TabLocationLeading)
-	} else {
-		s.tabs.SetTabLocation(container.TabLocationTop)
-	}
+	tabSurface := s.tabs.view
 	s.updateMeasEnabled()
 	s.ok = widget.NewButton("OK", s.apply)
 	s.ok.Importance = widget.HighImportance
 	s.cancel = widget.NewButton(i18n.T("Cancel"), s.close)
 	s.reset = widget.NewButton(i18n.T("Reset"), s.defaults)
 	buttons := container.NewHBox(s.reset, layout.NewSpacer(), s.cancel, s.ok)
+	if d.mobileLayout {
+		buttons = container.New(touchFooterLayout{}, s.reset, s.cancel, s.ok)
+	}
 	header := widget.NewLabelWithStyle(i18n.T("Settings"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	body := container.NewBorder(container.NewVBox(header, widget.NewSeparator()), container.NewVBox(widget.NewSeparator(), buttons), nil, nil, tabSurface)
 	content := container.NewPadded(body)
