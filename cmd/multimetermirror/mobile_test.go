@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"github.com/tseiman/Multimeter-Mirror/internal/display"
@@ -414,5 +415,84 @@ func TestSettingsSectionsAndActions(t *testing.T) {
 			}
 			s.close()
 		})
+	}
+}
+
+func TestRangeFormattingPreferenceUsesOKAndPersists(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	window := test.NewWindow(nil)
+	defer window.Close()
+	window.Resize(fyne.NewSize(844, 390))
+	d := newDashboard(application, window)
+	window.SetContent(d.root)
+	d.deviceMenu()
+	s := d.settings
+	if s.rangeFormat.Checked {
+		t.Fatal("range formatting must be opt-in")
+	}
+	s.rangeFormat.SetChecked(true)
+	test.Tap(s.cancel)
+	if d.engine.DisplayConfig().FormatByRange {
+		t.Fatal("Cancel applied range format")
+	}
+	d.deviceMenu()
+	s = d.settings
+	s.rangeFormat.SetChecked(true)
+	test.Tap(s.ok)
+	restored := newDashboard(application, window)
+	if !restored.engine.DisplayConfig().FormatByRange {
+		t.Fatal("range format not persisted")
+	}
+}
+
+func TestIOSSettingsUseSwitches(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	control := newPlatformToggle("Example", true)
+	toggle, ok := control.CanvasObject.(*iosSwitch)
+	if !ok {
+		t.Fatal("iOS control is not a switch")
+	}
+	test.Tap(toggle)
+	if !control.Checked {
+		t.Fatal("switch did not enable")
+	}
+	toggle.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+	if control.Checked {
+		t.Fatal("keyboard did not toggle switch")
+	}
+	control.SetChecked(true)
+	if !toggle.checked {
+		t.Fatal("programmatic switch value not reflected")
+	}
+	if _, ok := newPlatformToggle("Example", false).CanvasObject.(*widget.Check); !ok {
+		t.Fatal("desktop checkbox changed")
+	}
+}
+
+func TestIOSSwitchRendering(t *testing.T) {
+	application := test.NewApp()
+	defer application.Quit()
+	application.Settings().SetTheme(meterTheme{})
+	window := test.NewWindow(nil)
+	defer window.Close()
+	window.Resize(fyne.NewSize(844, 180))
+	first := newPlatformToggle("Zahlenformat und Einheit gemäß Gerätebereich", true)
+	second := newPlatformToggle("Beim Wechsel in den Hintergrund trennen", true)
+	first.SetChecked(true)
+	window.SetContent(container.NewVBox(first, second))
+	if len(test.WidgetRenderer(first).Objects()) != 1 {
+		t.Fatal("switch wrapper is not rendered")
+	}
+	if path := os.Getenv("HMC_SWITCH_PREVIEW"); path != "" {
+		f, err := os.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := png.Encode(f, window.Canvas().Capture()); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

@@ -130,5 +130,6 @@
   "Connect and Disconnect take effect immediately. The dialog stays open; OK saves the address for the next launch.": "Verbinden und Trennen wirken sofort. Der Dialog bleibt offen. OK speichert die Adresse für den nächsten Start.",
   "Start demo": "Demo starten",
   "Local demo starts immediately without an instrument connection.": "Die lokale Demo startet sofort ohne Verbindung zum Messgerät.",
-  "Collects samples only while Statistics is selected. Selecting it again starts from zero.": "Sammelt nur Messwerte, solange Statistik ausgewählt ist. Bei erneuter Auswahl beginnt sie bei null."
+  "Collects samples only while Statistics is selected. Selecting it again starts from zero.": "Sammelt nur Messwerte, solange Statistik ausgewählt ist. Bei erneuter Auswahl beginnt sie bei null.",
+  "Format readings using instrument range": "Zahlenformat und Einheit gemäß Gerätebereich"
 }

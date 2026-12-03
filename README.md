@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.18 / Build 21**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.19 / Build 22**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.19 --build 22
+python3 scripts/version.py 0.3.20 --build 23
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -129,3 +129,11 @@ Settings includes **Disconnect when app enters background**, disabled by default
 The settings overlay fills the app and has separate Display, MEAS, Connection, and Demo sections. The MEAS tab is enabled only for Man 3; its parameters are edited directly in that section. **OK** applies and saves the draft; **Cancel** (or Escape) discards it. **Reset** loads default values into the draft and requires OK to apply them.
 
 Connect and Disconnect are immediate actions in the Connection section and leave settings open. They do not save an edited address; OK saves it for the next launch. Cancel does not undo an explicit connection action. Demo starts immediately too. Statistics reset and CSV start/stop requests are performed on OK.
+
+## Range-based number formatting
+
+Enable **Format readings using instrument range** in Settings → Display and confirm with OK. This opt-in preference persists across launches. The primary unit prefix follows the queried range (mV/V, mA/A, Ω/kΩ/MΩ, etc.), for manual and automatic ranging alike. Voltage, current and resistance decimal places follow the range and Slow/Medium/Fast rate. For capacitance the prefix follows its range, while the established numeric precision is retained.
+
+For the secondary reading, range formatting requires an explicitly assigned, supported voltage/current combination including AC/DC. When available, its queried range determines the prefix, overriding the manual prefix only while this option is enabled. Unknown secondary functions, frequency, level readings and missing range replies keep their existing formatting. No range is inferred from the numeric value. Raw received values remain unchanged for local calculations and CSV logging. Range metadata is polled at most twice per second; ADC rate every two seconds.
+
+On iOS, configuration booleans use switches; desktop builds keep checkboxes. Both edit drafts and persist only on OK.

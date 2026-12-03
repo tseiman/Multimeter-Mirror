@@ -150,6 +150,10 @@ func MainField(value float64, state meter.State) Field {
 		return field
 	}
 	field.Number, field.Unit = Engineering(value, unit)
+	if number, rangedUnit, ok := rangeNumber(value, state.Range, rangeStep(state.Function, state.Range, state.ADC), unit, "", true); ok && state.ADC != "" {
+		field.Number = number
+		field.Unit = rangedUnit
+	}
 	if signal != "" {
 		field.Unit += " " + signal
 	}

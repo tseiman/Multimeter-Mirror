@@ -326,6 +326,10 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 	var state meter.State
 	var nextMetadata time.Time
 	var nextRange time.Time
+	var secondFunction string
+	var nextSecondRange time.Time
+	var nextADC time.Time
+	var rangeFormat bool
 	rateStart := time.Now()
 	samples := 0
 	for ctx.Err() == nil {
@@ -342,7 +346,9 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 			}
 			snap.measurement = signature
 			if fresh.Function == state.Function {
+				fresh.ADC = state.ADC
 				fresh.Range = state.Range
+				fresh.SecondRange = state.SecondRange
 			} else {
 				nextRange = time.Time{}
 			}
@@ -362,7 +368,33 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 			stopSecondary = nil
 			secondary.invalidate()
 		}
-		if e.rangeVisible() && time.Now().After(nextRange) {
+		if config.FormatByRange != rangeFormat {
+			rangeFormat = config.FormatByRange
+			state.ADC = ""
+			state.SecondRange = 0
+			nextADC = time.Time{}
+			nextRange = time.Time{}
+			nextSecondRange = time.Time{}
+		}
+		if rangeFormat && time.Now().After(nextADC) {
+			adc, err := c.TextTimeout("SENS:ADCR?", 700*time.Millisecond)
+			if err != nil {
+				return err
+			}
+			state.ADC = meter.Unquote(adc)
+			nextADC = time.Now().Add(2 * time.Second)
+		}
+		meaningForRange := e.Meaning()
+		secondCandidate := SecondaryRangeFunction(state, meaningForRange)
+		if config.Mode == LayoutOne || !rangeFormat {
+			secondCandidate = ""
+		}
+		if secondCandidate != secondFunction {
+			secondFunction = secondCandidate
+			state.SecondRange = 0
+			nextRange = time.Time{}
+		}
+		if (e.rangeVisible() || rangeFormat) && time.Now().After(nextRange) {
 			switch state.Function {
 			case "VOLT", "VOLT:AC", "CURR", "CURR:AC", "RES", "FRES", "CAP":
 				upper, err := read(c, "SENS:"+state.Function+":RANG?")
@@ -407,6 +439,17 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 			e.publish(ctx, *snap)
 			return err
 		}
+		if secondFunction != "" && time.Now().After(nextSecondRange) {
+			state.SecondRange = 0
+			upper, ok, err := e.readOptional(ctx, c, "SENS:"+secondFunction+":RANG?")
+			nextSecondRange = time.Now().Add(500 * time.Millisecond)
+			if err != nil {
+				return optionalFailure(err)
+			}
+			if ok {
+				state.SecondRange = upper
+			}
+		}
 		if config.Mode == LayoutOne {
 			available = false
 		}
@@ -417,7 +460,7 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 			}
 		}
 		if available {
-			fields = append(fields, SecondField(second, meaning))
+			fields = append(fields, SecondFieldWithRange(second, meaning, state))
 		}
 		if config.Mode == LayoutThree {
 			fields = append(fields, e.evaluateMeas(RawReading{Primary: value, Secondary: second, HasSecondary: available, State: state, Meaning: meaning, At: time.Now()}, config))

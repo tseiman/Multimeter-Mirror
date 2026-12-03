@@ -125,9 +125,10 @@ func (s MeasSource) Field(value float64, state meter.State) Field {
 }
 
 type DisplayConfig struct {
-	Mode    LayoutMode
-	Meas    MeasSource
-	Options MeasOptions
+	FormatByRange bool
+	Mode          LayoutMode
+	Meas          MeasSource
+	Options       MeasOptions
 }
 
 func (c DisplayConfig) Normalized() DisplayConfig {

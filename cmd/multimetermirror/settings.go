@@ -22,20 +22,20 @@ import (
 // settingsPanel owns a draft. Only OK writes preferences and display settings.
 // Connect, Disconnect and Demo are explicit live actions, independent of the draft.
 type settingsPanel struct {
-	dashboard                              *dashboard
-	popup                                  *widget.PopUp
-	tabs                                   *container.AppTabs
-	config                                 display.DisplayConfig
-	layout, source                         *widget.Select
-	rangeCheck, background, resetStats     *widget.Check
-	host, port                             *widget.Entry
-	info                                   *widget.Label
-	parameters                             *fyne.Container
-	readParameters                         func() (display.MeasOptions, error)
-	logAction                              *widget.Select
-	logForm                                *widget.Form
-	ok, cancel, reset, connect, disconnect *widget.Button
-	closed                                 bool
+	dashboard                                       *dashboard
+	popup                                           *widget.PopUp
+	tabs                                            *container.AppTabs
+	config                                          display.DisplayConfig
+	layout, source                                  *widget.Select
+	rangeCheck, background, resetStats, rangeFormat *settingsToggle
+	host, port                                      *widget.Entry
+	info                                            *widget.Label
+	parameters                                      *fyne.Container
+	readParameters                                  func() (display.MeasOptions, error)
+	logAction                                       *widget.Select
+	logForm                                         *widget.Form
+	ok, cancel, reset, connect, disconnect          *widget.Button
+	closed                                          bool
 }
 
 func settingsHint(text string) *widget.Label {
@@ -56,12 +56,14 @@ func (d *dashboard) deviceMenu() {
 	s.port.SetText(d.app.Preferences().StringWithFallback("port", "5025"))
 	s.info = settingsHint("")
 	s.info.SetText(d.latest.Status + "\n" + d.latest.Identity)
-	s.rangeCheck = widget.NewCheck(i18n.T("Show range bar below the primary reading"), nil)
+	s.rangeCheck = newSettingsToggle(i18n.T("Show range bar below the primary reading"))
 	s.rangeCheck.SetChecked(d.rangeBar.Visible())
-	s.background = widget.NewCheck(i18n.T("Disconnect when app enters background"), nil)
+	s.rangeFormat = newSettingsToggle(i18n.T("Format readings using instrument range"))
+	s.rangeFormat.SetChecked(s.config.FormatByRange)
+	s.background = newSettingsToggle(i18n.T("Disconnect when app enters background"))
 	s.background.SetChecked(d.app.Preferences().BoolWithFallback("disconnectInBackground", false))
 	s.parameters = container.NewVBox()
-	s.resetStats = widget.NewCheck(i18n.T("Reset app statistics when pressing OK"), nil)
+	s.resetStats = newSettingsToggle(i18n.T("Reset app statistics when pressing OK"))
 	s.logAction = widget.NewSelect([]string{i18n.T("No change"), i18n.T("Start local CSV log"), i18n.T("Stop local CSV log")}, nil)
 	s.logAction.SetSelected(i18n.T("No change"))
 	s.logForm = widget.NewForm(widget.NewFormItem(i18n.T("CSV recording on OK"), s.logAction))
@@ -98,7 +100,7 @@ func (d *dashboard) deviceMenu() {
 	s.refreshParameters()
 	displaySection := container.NewVScroll(container.NewVBox(
 		widget.NewForm(widget.NewFormItem(i18n.T("Readout layout"), s.layout)),
-		s.rangeCheck,
+		s.rangeCheck, s.rangeFormat,
 		settingsHint("Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app."),
 	))
 	measSection := container.NewVScroll(container.NewVBox(
@@ -178,6 +180,7 @@ func (s *settingsPanel) defaults() {
 	s.layout.SetSelected("Auto")
 	s.source.SetSelected(s.config.Meas.Label())
 	s.rangeCheck.SetChecked(false)
+	s.rangeFormat.SetChecked(false)
 	s.background.SetChecked(false)
 	s.resetStats.SetChecked(false)
 	s.host.SetText("R-HMC8012-00082.local")
@@ -211,6 +214,7 @@ func (s *settingsPanel) apply() {
 		s.config.Options = options
 	}
 	d := s.dashboard
+	s.config.FormatByRange = s.rangeFormat.Checked
 	d.setDisplayConfig(s.config)
 	d.setRangeVisible(s.rangeCheck.Checked)
 	d.app.Preferences().SetString("host", host)

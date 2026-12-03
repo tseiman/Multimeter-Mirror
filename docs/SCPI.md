@@ -89,3 +89,9 @@ image response closes the stream so image bytes cannot be mistaken for measureme
 The strict query allowlist is in `internal/meter/client.go`. No setters, `READ?`, `MEAS?`, triggers,
 resets, configuration saves, or configuration recalls are allowed. CI and normal tests use local
 fixture connections only.
+
+## Range-based display formatting
+
+The optional saved range-format preference reads `SENS:ADCR?` and the primary function's `SENS:<function>:RANG?`, even when the range bar is hidden. A secondary range query is made only for an explicitly assigned legal V/A + AC/DC combination, using its function-specific `RANG?`. This retrieves that function's range; it does not identify which secondary function is active. No configuration is written.
+
+Display decimal steps for voltage/current/resistance are taken from the manufacturer's [HMC8012 data sheet, range and reading-rate tables](https://scdn.rohde-schwarz.com/ur/pws/dl_downloads/dl_common_library/dl_brochures_and_datasheets/pdf_1/HAMEG_DB_EN_HMC8012.pdf). Slow uses the listed range precision; Medium/Fast use one fewer decimal place. The special 750 V, 1000 V, 10 A and 250 MΩ ranges have explicit steps. Capacitance uses its queried range prefix without inventing undocumented display resolution. Unavailable metadata keeps the existing numeric format. Optional secondary range timeouts close and reconnect the affected stream using the existing backoff mechanism.

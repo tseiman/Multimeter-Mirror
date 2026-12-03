@@ -92,6 +92,7 @@ func testManualEngine(t *testing.T, config DisplayConfig, calculation string, on
 	}
 	s := &scriptedInstrument{counts: map[string]int{}, unexpected: make(chan string, 10), replies: map[string]string{
 		"*IDN?": "HAMEG,HMC8012,FIXTURE,01.400", "SENS:FUNC?": "VOLT", "CONF?": "VOLT,40", "CALC:FUNC?": calculation, "CALC:STAT?": active,
+		"SENS:ADCR?": "SLOW", "SENS:VOLT:RANG?": "40", "SENS:CURR:RANG?": "0.2",
 		"FETC?": "6.0", "FETC2?": second, "CALC:POW?": math,
 		"CALC:AVER:AVER?": math, "CALC:AVER:MIN?": math, "CALC:AVER:MAX?": math, "CALC:AVER:COUN?": math,
 	}}
