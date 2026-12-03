@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -25,7 +26,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/meter"
 )
 
-const appVersion = "0.3.11"
+const appVersion = "0.3.12"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -191,6 +192,18 @@ func (d *dashboard) apply(s display.Snapshot) {
 	d.footer.SetText(footer + " · v" + appVersion)
 	d.root.Refresh()
 }
+
+// shutdown is safe to repeat and performs no UI work during teardown.
+func (d *dashboard) shutdown() {
+	if d.cancelCapture != nil {
+		d.cancelCapture()
+	}
+	if d.cancelSearch != nil {
+		d.cancelSearch()
+	}
+	d.engine.Stop()
+}
+
 func (d *dashboard) stop() {
 	if d.cancelCapture != nil {
 		d.cancelCapture()
@@ -470,22 +483,35 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 14})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 15})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)
 	window.Resize(fyne.NewSize(1000, 430))
 	d := newDashboard(application, window)
 	window.SetContent(d.root)
-	window.SetOnClosed(func() {
-		d.engine.Stop()
-		if d.cancelCapture != nil {
-			d.cancelCapture()
-		}
-		if d.cancelSearch != nil {
-			d.cancelSearch()
-		}
-	})
+	// Close sockets before window teardown, and cover application-level Quit too.
+	window.SetCloseIntercept(func() { d.shutdown(); window.SetCloseIntercept(nil); window.Close() })
+	window.SetOnClosed(d.shutdown)
+	application.Lifecycle().SetOnStopped(d.shutdown)
+	defer d.shutdown()
+	if runtime.GOOS == "ios" || runtime.GOOS == "android" {
+		var background atomic.Bool
+		application.Lifecycle().SetOnExitedForeground(func() { background.Store(true); d.shutdown() })
+		application.Lifecycle().SetOnEnteredForeground(func() {
+			if background.Swap(false) {
+				fyne.Do(func() {
+					if d.active {
+						if d.latest.Demo {
+							d.engine.Demo()
+						} else {
+							d.startSavedConnection()
+						}
+					}
+				})
+			}
+		})
+	}
 	if *demo {
 		d.engine.Demo()
 		d.active = true

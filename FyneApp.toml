@@ -2,5 +2,5 @@
   Icon = "Icon.png"
   Name = "Multimeter Mirror"
   ID = "de.mdnetwork.ts.multimetermirror"
-  Version = "0.3.11"
-  Build = 14
+  Version = "0.3.12"
+  Build = 15

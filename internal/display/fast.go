@@ -47,6 +47,7 @@ type Engine struct {
 	mu                               sync.Mutex
 	cancel                           context.CancelFunc
 	connection                       *meter.Client
+	secondaryConnection              *meter.Client
 	meaning                          SecondaryMeaning
 	demoMode                         string
 	update                           func(Snapshot)
@@ -78,6 +79,10 @@ func (e *Engine) Stop() {
 	if e.connection != nil {
 		_ = e.connection.Close()
 		e.connection = nil
+	}
+	if e.secondaryConnection != nil {
+		_ = e.secondaryConnection.Close()
+		e.secondaryConnection = nil
 	}
 	e.meaning = SecondaryMeaning{}
 	e.address = ""
@@ -349,7 +354,9 @@ func (e *Engine) sessionWithMeaning(parent context.Context, address string, c *m
 		if wantProbe && stopSecondary == nil {
 			var secondaryCtx context.Context
 			secondaryCtx, stopSecondary = context.WithCancel(ctx)
-			go secondary.probe(secondaryCtx, address, e.secondaryDial)
+			go secondary.probe(secondaryCtx, address, func(dialCtx context.Context, address string) (*meter.Client, error) {
+				return e.dialSecondary(secondaryCtx, dialCtx, address)
+			})
 		} else if !wantProbe && stopSecondary != nil {
 			stopSecondary()
 			stopSecondary = nil
@@ -498,4 +505,29 @@ func (e *Engine) Demo() {
 			}
 		}
 	}()
+}
+
+// Register optional connections too, so Stop closes every socket synchronously.
+func (e *Engine) dialSecondary(ctx, dialCtx context.Context, address string) (*meter.Client, error) {
+	client, err := e.secondaryDial(dialCtx, address)
+	if err != nil {
+		return nil, err
+	}
+	e.mu.Lock()
+	if ctx.Err() != nil {
+		e.mu.Unlock()
+		_ = client.Close()
+		return nil, ctx.Err()
+	}
+	e.secondaryConnection = client
+	e.mu.Unlock()
+	context.AfterFunc(ctx, func() {
+		_ = client.Close()
+		e.mu.Lock()
+		if e.secondaryConnection == client {
+			e.secondaryConnection = nil
+		}
+		e.mu.Unlock()
+	})
+	return client, nil
 }

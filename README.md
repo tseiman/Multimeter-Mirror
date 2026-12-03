@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.11 / Build 14**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.12 / Build 15**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ Use this Git checkout and its Xcode project for development.
 - Explicit secondary-unit selection through `?`; the label changes from unknown to the selected
   measurement, such as frequency or current.
 - Connect to the saved instrument at startup; stop after three failures and wait for manual interaction.
+- Close primary and secondary SCPI sockets when quitting. On mobile, disconnect in the background and reconnect on return if previously active.
 - Save the original instrument display locally as a PNG on request.
 - Strictly read-only SCPI allowlist: no measurement-mode changes or persistent configuration writes.
 
@@ -106,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.12 --build 15
+python3 scripts/version.py 0.3.13 --build 16
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
