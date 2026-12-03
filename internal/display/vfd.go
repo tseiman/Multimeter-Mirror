@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -177,6 +178,46 @@ const vfdDotSize = 2
 var outlineOnce sync.Once
 var outlineFont *opentype.Font
 
+type vfdGlyph struct {
+	character rune
+	x         float64
+}
+
+var vfdNumberPrefix = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?`)
+
+// Layout uses advances, not the changing ink bounds of individual digits.
+// A reserved sign slot keeps positive and negative readings in the same columns.
+func layoutVFDText(face font.Face, text string) ([]vfdGlyph, float64) {
+	digitWidth := 0.0
+	for digit := '0'; digit <= '9'; digit++ {
+		advance, _ := face.GlyphAdvance(digit)
+		digitWidth = math.Max(digitWidth, float64(advance)/64)
+	}
+	prefix := vfdNumberPrefix.FindString(text)
+	numeric := prefix != ""
+	signWidth := digitWidth * .65
+	x := 0.0
+	var glyphs []vfdGlyph
+	if numeric {
+		x = signWidth
+	}
+	for index, character := range text {
+		advance, _ := face.GlyphAdvance(character)
+		width := float64(advance) / 64
+		if numeric && index == 0 && (character == '-' || character == '+') {
+			glyphs = append(glyphs, vfdGlyph{character, (signWidth - width) / 2})
+			continue
+		}
+		slot := width
+		if numeric && index < len(prefix) && character >= '0' && character <= '9' {
+			slot = digitWidth
+		}
+		glyphs = append(glyphs, vfdGlyph{character, x + (slot-width)/2})
+		x += slot
+	}
+	return glyphs, x
+}
+
 func DrawVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
 	width = max(1, width)
 	height = max(1, height)
@@ -186,19 +227,25 @@ func DrawVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
 	}
 	size := float64(height) * 1.5
 	face, _ := opentype.NewFace(outlineFont, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingNone})
-	bounds, _ := font.BoundString(face, text)
-	bw, bh := float64(bounds.Max.X-bounds.Min.X)/64, float64(bounds.Max.Y-bounds.Min.Y)/64
+	// The same reference defines height and baseline for every reading.
+	reference := "0123456789AMgj"
+	if vfdNumberPrefix.MatchString(text) {
+		reference = "0123456789"
+	}
+	bounds, _ := font.BoundString(face, reference)
+	_, bw := layoutVFDText(face, text)
+	bh := float64(bounds.Max.Y-bounds.Min.Y) / 64
 	scale := math.Min(float64(max(1, width-4))/math.Max(1, bw), float64(max(1, height-4))/math.Max(1, bh))
 	_ = face.Close()
 	face, _ = opentype.NewFace(outlineFont, &opentype.FaceOptions{Size: math.Max(1, size*scale), DPI: 72, Hinting: font.HintingNone})
 	defer face.Close()
-	bounds, _ = font.BoundString(face, text)
-	bw, bh = float64(bounds.Max.X-bounds.Min.X)/64, float64(bounds.Max.Y-bounds.Min.Y)/64
+	bounds, _ = font.BoundString(face, reference)
+	glyphs, bw := layoutVFDText(face, text)
+	bh = float64(bounds.Max.Y-bounds.Min.Y) / 64
 	mask := image.NewAlpha(image.Rect(0, 0, width, height))
-	drawer := font.Drawer{Dst: mask, Src: image.White, Face: face, Dot: fixed.Point26_6{
-		X: fixed.Int26_6(((float64(width)-bw)/2 - float64(bounds.Min.X)/64) * 64),
-		Y: fixed.Int26_6(((float64(height)-bh)/2 - float64(bounds.Min.Y)/64) * 64),
-	}}
+	origin := (float64(width) - bw) / 2
+	baseline := (float64(height)-bh)/2 - float64(bounds.Min.Y)/64
+	drawer := font.Drawer{Dst: mask, Src: image.White, Face: face}
 	if text == "-" || text == "—" || text == "–" {
 		// Missing values use a short horizontal stroke, never a stretched glyph.
 		half := max(8, min(width/6, height/3))
@@ -208,7 +255,10 @@ func DrawVFD(text string, ink color.NRGBA, width, height int) *image.RGBA {
 			}
 		}
 	} else {
-		drawer.DrawString(text)
+		for _, glyph := range glyphs {
+			drawer.Dot = fixed.Point26_6{X: fixed.Int26_6(math.Round((origin + glyph.x) * 64)), Y: fixed.Int26_6(math.Round(baseline * 64))}
+			drawer.DrawString(string(glyph.character))
+		}
 	}
 	// Use whole physical pixels for both axes. Fractional pitch produces
 	// alternating dot widths and visible beats against the screen pixel grid.

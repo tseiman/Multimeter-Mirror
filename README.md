@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.16 / Build 19**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.17 / Build 20**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Use this Git checkout and its Xcode project for development.
 
 ## Features
 
-- Up to three readings in a dense, square VFD matrix font.
+- Up to three readings in a dense, square VFD matrix font with fixed digit columns, a reserved sign slot, and a stable baseline.
 - Optional range bar directly below the primary reading.
 - Saved Auto / Man 1 / Man 2 / Man 3 layouts; missing requested readings appear as a dash.
 - Local MEAS sources for the third manual row: power, six-value statistics, AC+DC RMS, dB, dBm, offset, limits, and CSV logging.
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.17 --build 20
+python3 scripts/version.py 0.3.18 --build 21
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
