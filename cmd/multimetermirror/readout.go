@@ -1,7 +1,6 @@
 package main
 
 import (
-	"image"
 	"image/color"
 
 	"fyne.io/fyne/v2"
@@ -18,6 +17,7 @@ type readout struct {
 	openUnit     func()
 	mobileLayout bool
 	portrait     bool
+	plainFont    bool
 }
 
 func newReadout(role display.Role, open func()) *readout {
@@ -42,15 +42,13 @@ func (r *readout) CreateRenderer() fyne.WidgetRenderer {
 	bg.CornerRadius = 12
 	label := canvas.NewText("", color.NRGBA{154, 176, 184, 255})
 	label.TextSize = 13
-	matrix := canvas.NewRaster(func(w, h int) image.Image { return display.DrawVFD("0", inks[0], w, h) })
-	matrix.ScaleMode = canvas.ImageScalePixels
+	matrix := newMeasurementText("0", inks[0])
 	unit := newUnitChip(r.openUnit)
 	hint := canvas.NewText("", color.NRGBA{154, 176, 184, 255})
 	hint.TextSize = 10
 	renderer := &readoutRenderer{row: r, bg: bg, label: label, matrix: matrix, unit: unit, hint: hint}
 	for i := range renderer.cells {
-		renderer.cells[i] = canvas.NewRaster(func(w, h int) image.Image { return display.DrawVFD("-", inks[2], w, h) })
-		renderer.cells[i].ScaleMode = canvas.ImageScalePixels
+		renderer.cells[i] = newMeasurementText("-", inks[2])
 		renderer.cellLabels[i] = canvas.NewText("", color.NRGBA{154, 176, 184, 255})
 		renderer.cellLabels[i].TextSize = 11
 		renderer.cells[i].Hide()
@@ -63,11 +61,10 @@ type readoutRenderer struct {
 	row        *readout
 	bg         *canvas.Rectangle
 	label      *canvas.Text
-	matrix     *canvas.Raster
+	matrix     *measurementText
 	unit       *unitChip
-	last       string
 	lastCells  [6]display.Cell
-	cells      [6]*canvas.Raster
+	cells      [6]*measurementText
 	cellLabels [6]*canvas.Text
 	hint       *canvas.Text
 }
@@ -182,14 +179,11 @@ func (r *readoutRenderer) Refresh() {
 				r.cellLabels[i].Text = cell.Label
 				r.cellLabels[i].Refresh()
 			}
-			if cell.Number != r.lastCells[i].Number || cell.Unit != r.lastCells[i].Unit {
-				text := cell.Number
-				if cell.Unit != "" {
-					text += " " + cell.Unit
-				}
-				r.cells[i].Generator = func(w, h int) image.Image { return display.DrawVFD(text, inks[2], w, h) }
-				r.cells[i].Refresh()
+			text := cell.Number
+			if cell.Unit != "" {
+				text += " " + cell.Unit
 			}
+			r.cells[i].Set(text, inks[2], r.row.plainFont)
 			r.lastCells[i] = cell
 			r.cells[i].Show()
 			r.cellLabels[i].Show()
@@ -198,16 +192,12 @@ func (r *readoutRenderer) Refresh() {
 			r.cellLabels[i].Hide()
 		}
 	}
-	if field.Number != r.last || field.Warning {
-		text := field.Number
-		ink := inks[int(field.Role)%len(inks)]
-		if field.Warning {
-			ink = color.NRGBA{255, 117, 117, 255}
-		}
-		r.matrix.Generator = func(w, h int) image.Image { return display.DrawVFD(text, ink, w, h) }
-		r.last = text
-		r.matrix.Refresh()
+	ink := inks[int(field.Role)%len(inks)]
+	if field.Warning {
+		ink = color.NRGBA{255, 117, 117, 255}
 	}
+	r.matrix.Set(field.Number, ink, r.row.plainFont)
+
 	r.unit.Set(field.Unit, field.Role == display.Secondary, field.Unknown)
 	r.Layout(r.row.Size())
 }

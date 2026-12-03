@@ -22,20 +22,20 @@ import (
 // settingsPanel owns a draft. Only OK writes preferences and display settings.
 // Connect, Disconnect and Demo are explicit live actions, independent of the draft.
 type settingsPanel struct {
-	dashboard                                       *dashboard
-	popup                                           *widget.PopUp
-	tabs                                            *settingsSections
-	config                                          display.DisplayConfig
-	layout, source                                  *widget.Select
-	rangeCheck, background, resetStats, rangeFormat *settingsToggle
-	host, port                                      *widget.Entry
-	info                                            *widget.Label
-	parameters                                      *fyne.Container
-	readParameters                                  func() (display.MeasOptions, error)
-	logAction                                       *widget.Select
-	logForm                                         *fyne.Container
-	ok, cancel, reset, connect, disconnect          *widget.Button
-	closed                                          bool
+	dashboard                                                  *dashboard
+	popup                                                      *widget.PopUp
+	tabs                                                       *settingsSections
+	config                                                     display.DisplayConfig
+	layout, source                                             *widget.Select
+	rangeCheck, background, resetStats, rangeFormat, plainFont *settingsToggle
+	host, port                                                 *widget.Entry
+	info                                                       *widget.Label
+	parameters                                                 *fyne.Container
+	readParameters                                             func() (display.MeasOptions, error)
+	logAction                                                  *widget.Select
+	logForm                                                    *fyne.Container
+	ok, cancel, reset, connect, disconnect                     *widget.Button
+	closed                                                     bool
 }
 
 func settingsHint(text string) *widget.Label {
@@ -61,6 +61,8 @@ func (d *dashboard) deviceMenu() {
 	s.rangeCheck.SetChecked(d.rangeBar.Visible())
 	s.rangeFormat = newSettingsToggle(i18n.T("Format readings using instrument range"))
 	s.rangeFormat.SetChecked(s.config.FormatByRange)
+	s.plainFont = newSettingsToggle(i18n.T("Use simple font instead of dot matrix"))
+	s.plainFont.SetChecked(s.config.PlainFont)
 	s.background = newSettingsToggle(i18n.T("Disconnect when app enters background"))
 	s.background.SetChecked(d.app.Preferences().BoolWithFallback("disconnectInBackground", false))
 	s.parameters = container.NewVBox()
@@ -101,7 +103,7 @@ func (d *dashboard) deviceMenu() {
 	s.refreshParameters()
 	displaySection := container.NewVScroll(container.NewVBox(
 		newSettingsForm(widget.NewFormItem(i18n.T("Readout layout"), s.layout)),
-		s.rangeCheck, s.rangeFormat,
+		s.rangeCheck, s.rangeFormat, s.plainFont,
 		settingsHint("Manual modes select app rows only. Missing readings show a dash. MEAS calculations use readings received by the app."),
 	))
 	measSection := container.NewVScroll(container.NewVBox(
@@ -190,6 +192,7 @@ func (s *settingsPanel) defaults() {
 	s.source.SetSelected(s.config.Meas.Label())
 	s.rangeCheck.SetChecked(false)
 	s.rangeFormat.SetChecked(true)
+	s.plainFont.SetChecked(false)
 	s.background.SetChecked(false)
 	s.resetStats.SetChecked(false)
 	s.host.SetText("R-HMC8012-00082.local")
@@ -224,6 +227,7 @@ func (s *settingsPanel) apply() {
 	}
 	d := s.dashboard
 	s.config.FormatByRange = s.rangeFormat.Checked
+	s.config.PlainFont = s.plainFont.Checked
 	d.setDisplayConfig(s.config)
 	d.setRangeVisible(s.rangeCheck.Checked)
 	d.app.Preferences().SetString("host", host)

@@ -23,7 +23,7 @@ import (
 	"github.com/tseiman/Multimeter-Mirror/internal/i18n"
 )
 
-const appVersion = "0.3.28"
+const appVersion = "0.3.29"
 const appName = "Multimeter Mirror"
 
 // Reverse-domain identity shared by Fyne preferences and Apple bundles.
@@ -132,7 +132,7 @@ func newDashboardForLayout(application fyne.App, window fyne.Window, mobile bool
 	} else {
 		d.root = container.NewPadded(container.NewBorder(header, d.footer, nil, nil, rows))
 	}
-	d.engine.SetDisplayConfig(display.DisplayConfig{Mode: display.LayoutMode(application.Preferences().Int("layoutMode")), FormatByRange: application.Preferences().BoolWithFallback("formatByRange", true), Meas: display.MeasSource(application.Preferences().StringWithFallback("measSource", string(display.MeasPower))), Options: loadMeasOptions(application.Preferences().String("measOptions"))})
+	d.engine.SetDisplayConfig(display.DisplayConfig{Mode: display.LayoutMode(application.Preferences().Int("layoutMode")), PlainFont: application.Preferences().Bool("plainFont"), FormatByRange: application.Preferences().BoolWithFallback("formatByRange", true), Meas: display.MeasSource(application.Preferences().StringWithFallback("measSource", string(display.MeasPower))), Options: loadMeasOptions(application.Preferences().String("measOptions"))})
 	d.setRangeVisible(application.Preferences().Bool("showRange"))
 	d.apply(display.Snapshot{Status: i18n.T("Disconnected")})
 	return d
@@ -155,6 +155,7 @@ func (d *dashboard) setDisplayConfig(config display.DisplayConfig) {
 	d.app.Preferences().SetInt("layoutMode", int(config.Mode))
 	d.app.Preferences().SetString("measSource", string(config.Meas))
 	d.app.Preferences().SetBool("formatByRange", config.FormatByRange)
+	d.app.Preferences().SetBool("plainFont", config.PlainFont)
 	if data, err := json.Marshal(config.Options); err == nil {
 		d.app.Preferences().SetString("measOptions", string(data))
 	}
@@ -187,6 +188,12 @@ func (d *dashboard) apply(s display.Snapshot) {
 	var visible [3]bool
 	layoutChanged := false
 	config := d.engine.DisplayConfig()
+	for _, row := range d.rows {
+		if row.plainFont != config.PlainFont {
+			row.plainFont = config.PlainFont
+			row.Refresh()
+		}
+	}
 	rawFields := s.Fields
 	if config.Mode == display.LayoutThree && s.MeasSource != config.Meas {
 		rawFields = nil
@@ -396,7 +403,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Local demo, no device connection")
 	flag.Parse()
 	log.Print(appName + " v" + appVersion + ": starting UI")
-	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 31})
+	app.SetMetadata(fyne.AppMetadata{ID: appID, Name: appName, Version: appVersion, Build: 32})
 	application := app.NewWithID(appID)
 	application.Settings().SetTheme(meterTheme{})
 	window := application.NewWindow(appName + " · v" + appVersion)

@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.28 / Build 31**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.29 / Build 32**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.29 --build 32
+python3 scripts/version.py 0.3.30 --build 33
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -147,3 +147,9 @@ Rotate freely between landscape and upright portrait. In portrait, larger cards 
 The UI keeps at most one pending measurement-update callback and displays its latest sample, rather than replaying obsolete frames. Opening Settings freezes rendering of the covered dashboard while measurement polling, local calculations and logging continue. Connection status still updates in Settings; closing it shows the newest reading immediately. Ordinary value changes refresh affected readouts without refreshing the entire dashboard or rebuilding its row layout.
 
 The local `BenchmarkSettingsLiveUpdates` benchmark measures dashboard-update processing while Settings is open. It excludes native GPU rendering and simulator/device performance; use it for code-level regression checks rather than hardware speed claims.
+
+## Simple font option
+
+Settings → Display includes **Use simple font instead of dot matrix**. It switches all measurement values, including the statistics grid, to solid monospace text using Fyne's normal text renderer. Colors, layouts, raw measurement polling and local calculations are unchanged. Sign space is reserved to keep changing readings steady. The choice is applied and saved with OK; Cancel discards it and Reset restores the default dot matrix.
+
+Simple mode skips dot-matrix generation. The actual CPU and battery difference depends on device and rendering backend; compare both modes on the same iPhone and measurement configuration. `BenchmarkMeasurementRendering` measures local software canvas captures and is not an iPhone CPU benchmark.

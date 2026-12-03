@@ -133,5 +133,6 @@
   "Collects samples only while Statistics is selected. Selecting it again starts from zero.": "Sammelt nur Messwerte, solange Statistik ausgewählt ist. Bei erneuter Auswahl beginnt sie bei null.",
   "Format readings using instrument range": "Zahlenformat und Einheit gemäß Gerätebereich",
   "Choose unit": "Einheit wählen",
-  "Stop": "Stopp"
+  "Stop": "Stopp",
+  "Use simple font instead of dot matrix": "Einfachen Font statt Punktmatrix verwenden"
 }
