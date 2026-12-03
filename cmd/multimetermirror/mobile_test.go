@@ -428,21 +428,21 @@ func TestRangeFormattingPreferenceUsesOKAndPersists(t *testing.T) {
 	window.SetContent(d.root)
 	d.deviceMenu()
 	s := d.settings
-	if s.rangeFormat.Checked {
-		t.Fatal("range formatting must be opt-in")
+	if !s.rangeFormat.Checked {
+		t.Fatal("range formatting must default on")
 	}
-	s.rangeFormat.SetChecked(true)
+	s.rangeFormat.SetChecked(false)
 	test.Tap(s.cancel)
-	if d.engine.DisplayConfig().FormatByRange {
+	if !d.engine.DisplayConfig().FormatByRange {
 		t.Fatal("Cancel applied range format")
 	}
 	d.deviceMenu()
 	s = d.settings
-	s.rangeFormat.SetChecked(true)
+	s.rangeFormat.SetChecked(false)
 	test.Tap(s.ok)
 	restored := newDashboard(application, window)
-	if !restored.engine.DisplayConfig().FormatByRange {
-		t.Fatal("range format not persisted")
+	if restored.engine.DisplayConfig().FormatByRange {
+		t.Fatal("explicit disabled preference not persisted")
 	}
 }
 

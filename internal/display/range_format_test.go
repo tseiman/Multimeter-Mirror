@@ -15,6 +15,8 @@ func TestPrimaryRangeFormatting(t *testing.T) {
 		{"VOLT", "FAST", .4, .0059614, "5.96", "mV DC"},
 		{"VOLT", "MED", 4, .0059614, "0.0060", "V DC"},
 		{"VOLT", "SLOW", 40, .042, "0.0420", "V DC"},
+		{"VOLT", "MED", 40, -.00141844, "-0.001", "V DC"},
+		{"VOLT", "MED", 40, .000041844, "0.000", "V DC"},
 		{"VOLT", "SLOW", 1000, 800.123, "800.12", "V DC"},
 		{"CURR", "FAST", .02, .000783115, "0.783", "mA DC"},
 		{"CURR", "SLOW", 2, .000783115, "0.00078", "A DC"},

@@ -12,7 +12,7 @@ English unless explicitly requested otherwise.
 
 ## Version and platforms
 
-Current version: **0.3.19 / Build 22**. The version file is [`VERSION`](VERSION).
+Current version: **0.3.20 / Build 23**. The version file is [`VERSION`](VERSION).
 
 | Platform | Status | Build |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ python3 scripts/version.py --check
 Set a new version consistently across all required files:
 
 ```bash
-python3 scripts/version.py 0.3.20 --build 23
+python3 scripts/version.py 0.3.21 --build 24
 ```
 
 This updates `VERSION`, the visible app version, Fyne metadata, and the app property lists together.
@@ -132,7 +132,7 @@ Connect and Disconnect are immediate actions in the Connection section and leave
 
 ## Range-based number formatting
 
-Enable **Format readings using instrument range** in Settings → Display and confirm with OK. This opt-in preference persists across launches. The primary unit prefix follows the queried range (mV/V, mA/A, Ω/kΩ/MΩ, etc.), for manual and automatic ranging alike. Voltage, current and resistance decimal places follow the range and Slow/Medium/Fast rate. For capacitance the prefix follows its range, while the established numeric precision is retained.
+Enable **Format readings using instrument range** in Settings → Display and confirm with OK. This preference is enabled by default and persists across launches; an explicitly saved off setting remains off. The primary unit prefix follows the queried range (mV/V, mA/A, Ω/kΩ/MΩ, etc.), for manual and automatic ranging alike. Voltage, current and resistance decimal places follow the range and Slow/Medium/Fast rate. For capacitance the prefix follows its range, while the established numeric precision is retained.
 
 For the secondary reading, range formatting requires an explicitly assigned, supported voltage/current combination including AC/DC. When available, its queried range determines the prefix, overriding the manual prefix only while this option is enabled. Unknown secondary functions, frequency, level readings and missing range replies keep their existing formatting. No range is inferred from the numeric value. Raw received values remain unchanged for local calculations and CSV logging. Range metadata is polled at most twice per second; ADC rate every two seconds.
 

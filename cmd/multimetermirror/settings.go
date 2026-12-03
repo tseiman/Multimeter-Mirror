@@ -175,12 +175,12 @@ func (s *settingsPanel) updateMeasEnabled() {
 	}
 }
 func (s *settingsPanel) defaults() {
-	s.config = (display.DisplayConfig{Mode: display.LayoutAuto, Meas: display.MeasPower}).Normalized()
+	s.config = (display.DisplayConfig{Mode: display.LayoutAuto, Meas: display.MeasPower, FormatByRange: true}).Normalized()
 	s.readParameters = nil
 	s.layout.SetSelected("Auto")
 	s.source.SetSelected(s.config.Meas.Label())
 	s.rangeCheck.SetChecked(false)
-	s.rangeFormat.SetChecked(false)
+	s.rangeFormat.SetChecked(true)
 	s.background.SetChecked(false)
 	s.resetStats.SetChecked(false)
 	s.host.SetText("R-HMC8012-00082.local")
